@@ -77,6 +77,7 @@ ${moduleEntries}
       elements: data.ELEMENTS,
       rarities: data.RARITIES,
       reactions: data.REACTIONS,
+      weaponProfiles: data.WEAPON_PROFILES,
     },
     GameRoom: gameRoom.GameRoom,
     makeRoomCode: gameRoom.makeRoomCode,

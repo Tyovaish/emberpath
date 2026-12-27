@@ -172,6 +172,10 @@
     const affixesHtml = (item.affixes || [])
       .map((a) => `<div>+${a.value}${a.unit} ${a.label}</div>`)
       .join('');
+    const wp = item.slot === 'weapon' && meta.weaponProfiles ? meta.weaponProfiles[item.style] : null;
+    const wpHtml = wp
+      ? `<div class="weapon-bar-tag" style="color:${wp.color}">⏱ ${wp.tag}: ${wp.reqLabel}</div>`
+      : '';
 
     return `
       <div class="item-card" style="border-color:${rc}88; background:linear-gradient(180deg, ${rc}16 0%, rgba(28,23,19,0.96) 100%);">
@@ -183,6 +187,7 @@
           <div class="item-power">${item.power} PWR</div>
         </div>
         <div class="item-stats">${formatItemStats(item)} ${deltaHtml}</div>
+        ${wpHtml}
         <div class="item-affixes">${affixesHtml}</div>
         ${actions ? `<div class="item-actions">${actions}</div>` : ''}
       </div>
@@ -303,6 +308,8 @@
 
     if (me) {
       $('shard-count').textContent = me.shards;
+      const lvlEl = $('level-count');
+      if (lvlEl) lvlEl.textContent = me.level || 1;
       const floor = state.currentNode ? state.currentNode.row + 1 : 1;
       $('biome-tag').textContent = `${state.biome?.name || 'Ashwood Ruins'} · Floor ${floor}/8`;
       $('loot-badge').classList.toggle('hidden', !unseenLoot);
@@ -593,23 +600,28 @@
       `;
     }).join('');
 
-    // Skill buttons (turn-based cooldowns in turns!)
+    // Skill buttons (turn-based cooldowns, level unlocks, & selective chain badges!)
     const myCls = meta.classes[me.classId];
     if (myCls) {
+      const wpBonus = meta.weaponProfiles?.[me.equipped?.weapon?.style]?.bonusChains || 0;
       $('skill-buttons').innerHTML = myCls.skills.map((s) => {
         const em = elemMeta(s.element);
+        const reqLvl = s.unlockLevel || 1;
+        const locked = (me.level || 1) < reqLvl;
         const turnsLeft = Math.max(0, Math.floor(me.cooldowns?.[s.id] || 0));
         const noMana = me.mana < s.mana;
-        const isWeak = e.weakElement === s.element;
-        const disabled = !me.alive || !isMyTurn || turnsLeft > 0 || noMana;
+        const isWeak = !locked && e.weakElement === s.element;
+        const maxC = Math.min(3, (s.maxChains || 1) + wpBonus);
+        const chainTag = !locked && maxC > 1 ? ` · ×${maxC}` : '';
+        const disabled = locked || !me.alive || !isMyTurn || turnsLeft > 0 || noMana;
         return `
-          <button type="button" class="skill-btn ${isWeak ? 'weak-match' : ''}" data-skill="${s.id}" ${disabled ? 'disabled' : ''} title="${s.desc}">
+          <button type="button" class="skill-btn ${isWeak ? 'weak-match' : ''} ${locked ? 'locked' : ''}" data-skill="${s.id}" ${disabled ? 'disabled' : ''} title="${locked ? `Unlocks at Level ${reqLvl}` : s.desc}">
             <span class="key-cap">${s.key}</span>
             <span class="skill-elem-dot" style="background:${em.color};box-shadow:0 0 8px ${em.color}"></span>
-            <span class="skill-icon">${s.icon}</span>
+            <span class="skill-icon">${locked ? '🔒' : s.icon}</span>
             <span class="skill-name">${s.name}</span>
-            <span class="skill-meta">${s.mana > 0 ? `${s.mana} MP` : `+${s.manaGain || 20} MP`}</span>
-            ${turnsLeft > 0 ? `<div class="cd-overlay">${turnsLeft}T</div>` : ''}
+            <span class="skill-meta">${locked ? `LV ${reqLvl}` : (s.mana > 0 ? `${s.mana} MP${chainTag}` : `+${s.manaGain || 20} MP${chainTag}`)}</span>
+            ${!locked && turnsLeft > 0 ? `<div class="cd-overlay">${turnsLeft}T</div>` : ''}
           </button>
         `;
       }).join('');
@@ -636,10 +648,10 @@
     }
     const cmd = me.actionCmd;
     widget.classList.remove('hidden');
+    widget.style.borderColor = cmd.weaponColor || '#e3be76';
+    widget.style.boxShadow = `0 10px 28px rgba(0,0,0,0.72), 0 0 22px ${(cmd.weaponColor || '#fbbf24')}55`;
     $('timing-skill').textContent = `${elemMeta(cmd.element).icon} ${cmd.name}`;
-    $('timing-prompt').textContent = cmd.chainStep > 1
-      ? `CHAIN ×${cmd.chainStep} · HIT THE SLIVER!`
-      : 'STOP in gold · Sliver = PERFECT';
+    $('timing-prompt').textContent = cmd.prompt || `${cmd.weaponLabel || 'Weapon'} · STOP in gold!`;
 
     const now = nowServer();
     const prog = Math.max(0, Math.min(1, (now - cmd.startedAt) / cmd.durationMs));
@@ -672,7 +684,11 @@
     lastLootSig = sig;
     unseenLoot = true;
 
-    $('loot-shards-note').textContent = `Earned +${drop.shards} Ember Shards · New loot placed in your Gear Vault!`;
+    const xpPart = drop.xpGain ? `+${drop.xpGain} XP · ` : '';
+    const lvlPart = drop.leveledUp
+      ? `LEVEL UP → LV ${drop.newLevel}!${drop.unlockedSkills?.length ? ` Unlocked: ${drop.unlockedSkills.join(', ')}` : ''}`
+      : `LV ${me.level || 1} (${me.xp || 0}/${me.xpToNext || 100} XP)`;
+    $('loot-shards-note').textContent = `${xpPart}+${drop.shards} Shards · ${lvlPart}`;
     $('loot-drop-grid').innerHTML = drop.items.map((item) => {
       const comp = me.equipped[item.slot];
       return renderItemCard(item, {

@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { GameRoom, makeRoomCode } = require('./src/gameRoom');
-const { CLASSES, ELEMENTS, RARITIES, REACTIONS } = require('./src/data');
+const { CLASSES, ELEMENTS, RARITIES, REACTIONS, WEAPON_PROFILES } = require('./src/data');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -155,7 +155,7 @@ const server = http.createServer(async (req, res) => {
 
   if (urlPath === '/api/meta') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ classes: CLASSES, elements: ELEMENTS, rarities: RARITIES, reactions: REACTIONS }));
+    res.end(JSON.stringify({ classes: CLASSES, elements: ELEMENTS, rarities: RARITIES, reactions: REACTIONS, weaponProfiles: WEAPON_PROFILES }));
     return;
   }
 

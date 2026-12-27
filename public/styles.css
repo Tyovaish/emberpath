@@ -115,6 +115,20 @@ button, input {
   border-left: 1px solid rgba(255,255,255,0.12);
 }
 
+.level-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 6px;
+  font-size: 11px;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+.level-pill strong { font-size: 13px; }
+
 .shard-pill {
   display: inline-flex;
   align-items: center;
@@ -1316,6 +1330,19 @@ kbd {
 }
 .delta-up { color: #4ade80; font-size: 11px; font-weight: 700; }
 .delta-down { color: #f87171; font-size: 11px; font-weight: 700; }
+.weapon-bar-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.skill-btn.locked {
+  opacity: 0.42;
+  filter: grayscale(0.6);
+  border-style: dashed;
+}
 
 .item-actions {
   display: flex;

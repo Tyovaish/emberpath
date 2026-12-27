@@ -5,6 +5,8 @@ const {
   ELEMENTS,
   REACTIONS,
   CLASSES,
+  WEAPON_PROFILES,
+  xpForNextLevel,
   COMPANION_PRESETS,
   MONSTERS,
   EVENTS,
@@ -84,10 +86,11 @@ class GameRoom {
     const affixes = [...(w?.affixes || []), ...(a?.affixes || [])];
     const sumAffix = (key) => affixes.filter((x) => x.key === key).reduce((s, x) => s + x.value, 0);
 
-    const maxHp = Math.round(cls.baseHp + (a?.hp || 0) + sumAffix('hpBonus') + (player.bonusMaxHp || 0));
-    const atkRaw = cls.baseAtk + (w?.atk || 0) + sumAffix('atkBonus');
+    const lvl = Math.max(1, player.level || 1);
+    const maxHp = Math.round(cls.baseHp + (lvl - 1) * 25 + (a?.hp || 0) + sumAffix('hpBonus') + (player.bonusMaxHp || 0));
+    const atkRaw = cls.baseAtk + (lvl - 1) * 4 + (w?.atk || 0) + sumAffix('atkBonus');
     const atk = Math.round(atkRaw * (1 + (player.bonusAtkPct || 0) / 100));
-    const def = Math.round(cls.baseDef + (a?.def || 0) + sumAffix('defBonus'));
+    const def = Math.round(cls.baseDef + (lvl - 1) * 2 + (a?.def || 0) + sumAffix('defBonus'));
     const crit = clamp(cls.baseCrit + (w?.crit || 0) + sumAffix('crit') + (player.bonusCrit || 0), 5, 80);
     const timingBonusMs = sumAffix('timingMs') + (player.bonusTimingMs || 0);
     const elemPct = sumAffix('elemPct');
@@ -120,6 +123,9 @@ class GameRoom {
       classId: validClass,
       isBot,
       isLeader: !isBot && this.humanPlayers().length === 0,
+      level: 1,
+      xp: 0,
+      xpToNext: xpForNextLevel(1),
       hp: 0,
       maxHp: 0,
       shield: 0,
@@ -360,6 +366,9 @@ class GameRoom {
       p.bonusAtkPct = 0;
       p.bonusCrit = 0;
       p.bonusTimingMs = 0;
+      p.level = 1;
+      p.xp = 0;
+      p.xpToNext = xpForNextLevel(1);
       p.shards = 35;
       p.cooldowns = {};
       p.actionCmd = null;
@@ -662,17 +671,28 @@ class GameRoom {
     this.broadcast();
   }
 
-  buildStopCommand({ skillId, name, element, isBasic, timingBonusMs = 0, chainStep = 1, maxChains = 3 }) {
-    const now = Date.now();
-    const timingExt = timingBonusMs / 1000;
-    const speedFactor = 1 - (chainStep - 1) * 0.14;
-    const durationMs = Math.max(850, Math.round(1450 * speedFactor));
+  getWeaponProfile(player) {
+    const style = player?.equipped?.weapon?.style || 'runeblade';
+    return WEAPON_PROFILES[style] || WEAPON_PROFILES.runeblade;
+  }
 
-    // Slightly shift sweet center on chained follow-ups so it feels lively
-    const center = chainStep === 1 ? 0.62 : (chainStep === 2 ? 0.56 : 0.68);
-    // Wide Good zone + narrow bright Perfect SLIVER inside it
-    const goodHalf = clamp(0.16 + timingExt * 0.25, 0.16, 0.24);
-    const sliverHalf = clamp(0.036 + timingExt * 0.12 - (chainStep - 1) * 0.004, 0.028, 0.06);
+  buildStopCommand({ skillId, name, element, isBasic, player, chainStep = 1, baseMaxChains = 1 }) {
+    const now = Date.now();
+    const wp = this.getWeaponProfile(player);
+    const timingBonusMs = player?.stats?.timingBonusMs || 0;
+    const timingExt = timingBonusMs / 1000;
+    const maxChains = Math.min(3, baseMaxChains + (wp.bonusChains || 0));
+
+    const speedFactor = 1 - (chainStep - 1) * 0.12;
+    const durationMs = Math.max(820, Math.round(wp.durationMs * speedFactor));
+
+    // Weapon-specific sweet spot center (shifted slightly on chained follow-ups)
+    const shift = chainStep === 1 ? 0 : (chainStep === 2 ? -0.06 : 0.05);
+    const center = clamp(wp.center + shift, 0.28, 0.84);
+
+    // Wide Good zone + narrow bright Perfect SLIVER shaped by weapon style & gear affixes
+    const goodHalf = clamp(wp.goodHalf + timingExt * 0.25, 0.10, 0.24);
+    const sliverHalf = clamp(wp.sliverHalf + timingExt * 0.12 - (chainStep - 1) * 0.003, 0.020, 0.065);
 
     return {
       id: 'cmd_' + now + '_' + Math.random().toString(36).slice(2, 5),
@@ -680,20 +700,29 @@ class GameRoom {
       skillId,
       name,
       element,
-      prompt: chainStep > 1 ? `CHAIN ×${chainStep}! STOP in gold!` : 'Tap STOP in the gold zone!',
+      weaponStyle: wp.id,
+      weaponLabel: wp.label,
+      weaponTag: wp.tag,
+      weaponColor: wp.color,
+      perfectBonus: wp.perfectBonus || 0,
+      manaBonus: wp.manaBonus || 0,
+      prompt: chainStep > 1
+        ? `CHAIN ×${chainStep}! ${wp.label} · ${wp.tag}`
+        : `${wp.label} · ${wp.tag}`,
       startedAt: now,
       durationMs,
-      goodStart: clamp(center - goodHalf, 0.08, 0.85),
-      goodEnd: clamp(center + goodHalf, 0.18, 0.94),
-      sweetStart: clamp(center - sliverHalf, 0.12, 0.88),
-      sweetEnd: clamp(center + sliverHalf, 0.16, 0.92),
-      perfectStart: clamp(center - sliverHalf, 0.12, 0.88),
-      perfectEnd: clamp(center + sliverHalf, 0.16, 0.92),
+      goodStart: clamp(center - goodHalf, 0.06, 0.85),
+      goodEnd: clamp(center + goodHalf, 0.18, 0.95),
+      sweetStart: clamp(center - sliverHalf, 0.10, 0.89),
+      sweetEnd: clamp(center + sliverHalf, 0.14, 0.93),
+      perfectStart: clamp(center - sliverHalf, 0.10, 0.89),
+      perfectEnd: clamp(center + sliverHalf, 0.14, 0.93),
       hits: [],
       taps: 0,
       maxTaps: 1,
       chainStep,
       maxChains,
+      baseMaxChains,
       isBasic,
     };
   }
@@ -712,9 +741,9 @@ class GameRoom {
       name: 'Weapon Strike',
       element: wElem,
       isBasic: true,
-      timingBonusMs: player.stats.timingBonusMs || 0,
+      player,
       chainStep: 1,
-      maxChains: 3,
+      baseMaxChains: 1,
     });
     player.anim = { kind: 'windup', ts: Date.now(), element: wElem };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
@@ -728,6 +757,12 @@ class GameRoom {
     const cls = CLASSES[player.classId];
     const skill = cls.skills.find((s) => s.id === skillId);
     if (!skill) return;
+
+    const reqLvl = skill.unlockLevel || 1;
+    if ((player.level || 1) < reqLvl) {
+      this.sendTo(player.id, { type: 'toast', text: `Unlocks at Level ${reqLvl}!` });
+      return;
+    }
 
     const now = Date.now();
     const turnsLeft = player.cooldowns[skill.id] || 0;
@@ -745,9 +780,9 @@ class GameRoom {
       name: skill.name,
       element: skill.element,
       isBasic: false,
-      timingBonusMs: player.stats.timingBonusMs || 0,
+      player,
       chainStep: 1,
-      maxChains: 3,
+      baseMaxChains: skill.maxChains || 1,
     });
     player.anim = { kind: 'windup', ts: now, element: skill.element };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
@@ -786,8 +821,8 @@ class GameRoom {
     const chainStep = cmd.chainStep || 1;
     const chainBonus = 1 + (chainStep - 1) * 0.12;
 
-    // Small rewarding bonus for hitting the narrow Perfect sliver!
-    const timingMult = (isPerfect ? 1.45 : (isGood ? 1.2 : 0.85)) * chainBonus;
+    // Small rewarding bonus for hitting the narrow Perfect sliver (+ weapon-specific perfectBonus!)
+    const timingMult = (isPerfect ? (1.45 + (cmd.perfectBonus || 0)) : (isGood ? 1.2 : 0.85)) * chainBonus;
     if (isPerfect) player.perfects += 1;
 
     // Determine skill scaling
@@ -795,7 +830,7 @@ class GameRoom {
     const hitScale = isFirstHit ? 1.0 : 0.52;
 
     if (cmd.isBasic) {
-      player.mana = clamp(player.mana + (isFirstHit ? player.stats.manaPerAuto : 6) + (isPerfect ? 4 : 0), 0, player.maxMana);
+      player.mana = clamp(player.mana + (isFirstHit ? player.stats.manaPerAuto + (cmd.manaBonus || 0) : 6) + (isPerfect ? 4 : 0), 0, player.maxMana);
       this.applyHitToEnemy(player, {
         element: cmd.element,
         mult: 0.92 * hitScale * timingMult,
@@ -807,8 +842,8 @@ class GameRoom {
       const cls = CLASSES[player.classId];
       const skill = cls.skills.find((s) => s.id === cmd.skillId);
       if (skill) {
-        if (isFirstHit && skill.manaGain) {
-          player.mana = clamp(player.mana + skill.manaGain + (isPerfect ? 4 : 0), 0, player.maxMana);
+        if (isFirstHit && (skill.manaGain || cmd.manaBonus)) {
+          player.mana = clamp(player.mana + (skill.manaGain || 0) + (cmd.manaBonus || 0) + (isPerfect ? 4 : 0), 0, player.maxMana);
         } else if (!isFirstHit) {
           player.mana = clamp(player.mana + 5 + (isPerfect ? 3 : 0), 0, player.maxMana);
         }
@@ -864,18 +899,18 @@ class GameRoom {
       }
     }
 
-    // Chain into another attack if landed GOOD/PERFECT and enemy is still alive!
-    const canChain = (isGood || isPerfect) && chainStep < (cmd.maxChains || 3) && this.enemy && this.enemy.hp > 0 && this.phase === 'combat';
+    // Chain into another attack ONLY when the skill / weapon allows it!
+    const canChain = (isGood || isPerfect) && chainStep < (cmd.maxChains || 1) && this.enemy && this.enemy.hp > 0 && this.phase === 'combat';
     if (canChain) {
       const nextStep = chainStep + 1;
       player.actionCmd = this.buildStopCommand({
         skillId: cmd.skillId,
-        name: `${cmd.name} ×${nextStep}`,
+        name: `${cmd.name.replace(/ ×\d+$/, '')} ×${nextStep}`,
         element: cmd.element,
         isBasic: cmd.isBasic,
-        timingBonusMs: player.stats.timingBonusMs || 0,
+        player,
         chainStep: nextStep,
-        maxChains: cmd.maxChains || 3,
+        baseMaxChains: cmd.baseMaxChains || 1,
       });
       this.emitEvent({
         kind: 'callout',
@@ -1218,10 +1253,30 @@ class GameRoom {
 
     // Generate randomized weapon/armor loot drops for every human player
     this.lootDrops.clear();
+    // Award XP & Shards to every party member
     const shardsGain = isElite ? 34 + tier * 5 : 18 + tier * 4;
+    const xpGain = isElite ? 115 + tier * 30 : 65 + tier * 20;
+    const xpResults = new Map();
+
     for (const p of this.players.values()) {
       p.shards += shardsGain;
       p.actionCmd = null;
+      const oldLevel = p.level || 1;
+      p.xp = (p.xp || 0) + xpGain;
+      while (p.xp >= p.xpToNext) {
+        p.xp -= p.xpToNext;
+        p.level = (p.level || 1) + 1;
+        p.xpToNext = xpForNextLevel(p.level);
+        this.refreshPlayerStats(p, false);
+        p.hp = Math.min(p.maxHp, p.hp + 25);
+      }
+      const leveledUp = p.level > oldLevel;
+      const cls = CLASSES[p.classId];
+      const unlockedSkills = leveledUp && cls
+        ? cls.skills.filter((s) => (s.unlockLevel || 1) > oldLevel && (s.unlockLevel || 1) <= p.level).map((s) => s.name)
+        : [];
+      xpResults.set(p.id, { xpGain, leveledUp, newLevel: p.level, unlockedSkills });
+
       // Small post-battle breather heal
       if (p.alive) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.14));
       else {
@@ -1247,9 +1302,9 @@ class GameRoom {
         }));
       }
       p.inventory.unshift(...drops);
-      // Trim inventory to max 24
       if (p.inventory.length > 24) p.inventory.length = 24;
-      this.lootDrops.set(p.id, { items: drops, shards: shardsGain });
+      const xpr = xpResults.get(p.id) || { xpGain, leveledUp: false, newLevel: p.level, unlockedSkills: [] };
+      this.lootDrops.set(p.id, { items: drops, shards: shardsGain, ...xpr });
     }
 
     // Bots auto-equip upgrades they'd earn
@@ -1453,16 +1508,17 @@ class GameRoom {
       return;
     }
     const cls = CLASSES[p.classId];
+    const unlocked = cls.skills.filter((s) => (s.unlockLevel || 1) <= (p.level || 1));
     let chosen = null;
     const lowAlly = Array.from(this.players.values()).find((a) => a.alive && a.hp / a.maxHp < 0.65);
     if (lowAlly) {
-      chosen = cls.skills.find((s) => (s.type === 'party_heal' || s.type === 'damage_heal') && (p.cooldowns[s.id] || 0) <= 0 && p.mana >= s.mana);
+      chosen = unlocked.find((s) => (s.type === 'party_heal' || s.type === 'damage_heal') && (p.cooldowns[s.id] || 0) <= 0 && p.mana >= s.mana);
     }
     if (!chosen) {
-      chosen = cls.skills.find((s) => s.element === e.weakElement && (p.cooldowns[s.id] || 0) <= 0 && p.mana >= s.mana);
+      chosen = unlocked.find((s) => s.element === e.weakElement && (p.cooldowns[s.id] || 0) <= 0 && p.mana >= s.mana);
     }
     if (!chosen) {
-      chosen = cls.skills.find((s) => (p.cooldowns[s.id] || 0) <= 0 && p.mana >= s.mana);
+      chosen = unlocked.find((s) => (p.cooldowns[s.id] || 0) <= 0 && p.mana >= s.mana);
     }
 
     if (chosen) {
@@ -1564,6 +1620,9 @@ class GameRoom {
         classId: p.classId,
         isBot: p.isBot,
         isLeader: p.isLeader,
+        level: p.level || 1,
+        xp: p.xp || 0,
+        xpToNext: p.xpToNext || xpForNextLevel(p.level || 1),
         hp: p.hp,
         maxHp: p.maxHp,
         shield: Math.round(p.shield),
