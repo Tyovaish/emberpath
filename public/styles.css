@@ -652,21 +652,30 @@ input[type="text"]:focus {
 
 .enemy-hud {
   position: absolute;
-  top: 12px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(640px, calc(100% - 24px));
+  width: auto;
+  min-width: 210px;
+  max-width: calc(100% - 20px);
   z-index: 15;
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  background: rgba(16, 13, 11, 0.78);
-  backdrop-filter: blur(4px);
-  border: 1px solid var(--brass-dim);
-  border-radius: 10px;
-  padding: 8px 14px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  gap: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+}
+.enemy-hud .enemy-name-row,
+.enemy-hud .enemy-hp-track,
+.enemy-hud .enemy-status-row,
+.enemy-hud .enemy-cast-wrap {
+  display: none !important;
+}
+.combat-dock .party-cards {
+  display: none !important;
 }
 
 .enemy-name-row {
