@@ -398,10 +398,43 @@
     ctx.save();
     ctx.font = 'bold 11px Inter, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillStyle = 'rgba(0,0,0,0.68)';
     ctx.fillRect(-38, -122 + bob, 76, 16);
     ctx.fillStyle = isSelf ? '#fde68a' : '#e7e5e4';
     ctx.fillText(player.name, 0, -110 + bob);
+    ctx.restore();
+
+    // Compact diegetic HP + Shield + MP bar anchored directly at hero's feet
+    ctx.save();
+    const bw = 64;
+    const bx = -bw / 2;
+    const by = 11;
+    const hpRatio = Math.max(0, Math.min(1, (player.hp || 0) / Math.max(1, player.maxHp || 1)));
+    const shRatio = Math.max(0, Math.min(1, (player.shield || 0) / Math.max(1, player.maxHp || 1)));
+    const mpRatio = Math.max(0, Math.min(1, (player.mana || 0) / Math.max(1, player.maxMana || 100)));
+
+    // Backdrop pill
+    ctx.fillStyle = 'rgba(10,8,6,0.82)';
+    ctx.fillRect(bx - 2, by - 2, bw + 4, 14);
+    ctx.strokeStyle = isSelf ? 'rgba(251,191,36,0.65)' : 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx - 2, by - 2, bw + 4, 14);
+
+    // HP fill
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(bx, by, bw, 6);
+    ctx.fillStyle = hpRatio > 0.35 ? '#4ade80' : '#f87171';
+    ctx.fillRect(bx, by, bw * hpRatio, 6);
+    if (shRatio > 0) {
+      ctx.fillStyle = 'rgba(125,211,252,0.85)';
+      ctx.fillRect(bx + bw - bw * shRatio, by, bw * shRatio, 6);
+    }
+
+    // Thin MP bar right under HP
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(bx, by + 7, bw, 3);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(bx, by + 7, bw * mpRatio, 3);
     ctx.restore();
 
     ctx.restore();
@@ -694,6 +727,27 @@
       ctx.restore();
     }
 
+    // Compact HP bar anchored right above enemy on the stage
+    ctx.save();
+    const ebw = 108;
+    const ebx = -ebw / 2;
+    const eby = -152 + bob * 0.4;
+    const eHpRatio = Math.max(0, Math.min(1, (enemy.hp || 0) / Math.max(1, enemy.maxHp || 1)));
+    ctx.fillStyle = 'rgba(12,9,7,0.85)';
+    ctx.fillRect(ebx - 2, eby - 2, ebw + 4, 14);
+    ctx.strokeStyle = weakColor;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(ebx - 2, eby - 2, ebw + 4, 14);
+    ctx.fillStyle = '#291515';
+    ctx.fillRect(ebx, eby, ebw, 10);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(ebx, eby, ebw * eHpRatio, 10);
+    ctx.font = 'bold 9px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(`${enemy.hp}/${enemy.maxHp}`, 0, eby + 8);
+    ctx.restore();
+
     ctx.restore();
   }
 
@@ -708,6 +762,10 @@
       this.lastBiome = '';
       this.resize();
       window.addEventListener('resize', () => this.resize());
+      if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+        this._ro = new ResizeObserver(() => this.resize());
+        this._ro.observe(canvas.parentElement);
+      }
     }
 
     resize() {

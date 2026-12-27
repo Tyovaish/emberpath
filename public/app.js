@@ -518,29 +518,8 @@
     dockWait.classList.add('hidden');
 
     if (e.attack) {
-      castWrap.classList.remove('hidden');
-      $('enemy-cast-name').textContent = `${e.attack.name}${e.attack.isAoe ? ' (PARTY)' : ''}`;
-      const hStart = e.attack.halfStart ?? 0.46;
-      const hEnd = e.attack.halfEnd ?? 0.90;
-      const fStart = e.attack.fullStart ?? 0.62;
-      const fEnd = e.attack.fullEnd ?? 0.82;
-      const cStart = e.attack.counterStart ?? 0.69;
-      const cEnd = e.attack.counterEnd ?? 0.75;
-
-      const halfEl = $('enemy-half-zone');
-      if (halfEl) {
-        halfEl.style.left = `${hStart * 100}%`;
-        halfEl.style.width = `${(hEnd - hStart) * 100}%`;
-      }
-      $('enemy-cast-zone').style.left = `${fStart * 100}%`;
-      $('enemy-cast-zone').style.width = `${(fEnd - fStart) * 100}%`;
-      const counterEl = $('enemy-counter-zone');
-      if (counterEl) {
-        counterEl.style.left = `${cStart * 100}%`;
-        counterEl.style.width = `${(cEnd - cStart) * 100}%`;
-      }
-      const p = Math.min(100, (e.attack.progress || 0) * 100);
-      $('enemy-cast-fill').style.width = `${p}%`;
+      // Defense timing bar now renders inside the unified #timing-widget spot (same place as attack bar!)
+      castWrap.classList.add('hidden');
 
       const isTargeted = e.attack.targetIds.includes(myId);
       const alreadyActed = Boolean(me.blockState);
@@ -640,25 +619,68 @@
     if (guardBtn) guardBtn.disabled = !me.alive || !isMyTurn;
   }
 
-  function renderTimingWidget(me) {
+  function renderTimingWidget(me, enemy) {
     const widget = $('timing-widget');
-    if (!me || !me.actionCmd || state?.phase !== 'combat') {
+    if (state?.phase !== 'combat' || !me) {
+      widget.classList.add('hidden');
+      return;
+    }
+    const now = nowServer();
+    const goodEl = $('timing-good');
+    const sliverEl = $('timing-sliver');
+    const cur = $('timing-cursor');
+    let halfEl = $('timing-half');
+    if (!halfEl) {
+      halfEl = document.createElement('div');
+      halfEl.id = 'timing-half';
+      halfEl.className = 'timing-half hidden';
+      $('timing-track').insertBefore(halfEl, goodEl);
+    }
+
+    // Mode 1: Defense BLOCK bar in the EXACT same spot as Attack bar!
+    const atk = enemy?.attack;
+    if (atk && atk.targetIds?.includes(myId)) {
+      widget.classList.remove('hidden');
+      widget.style.borderColor = '#ef4444';
+      widget.style.boxShadow = '0 10px 28px rgba(0,0,0,0.72), 0 0 22px rgba(239,68,68,0.45)';
+      $('timing-skill').textContent = `🛡 ${atk.name}`;
+      $('timing-prompt').textContent = me.blockState
+        ? (me.blockState.quality === 'counter' ? 'COUNTER READY!' : (me.blockState.quality === 'full' ? 'FULL BLOCK!' : 'BRACED!'))
+        : '50% · FULL · COUNTER';
+
+      const hStart = atk.halfStart ?? 0.46;
+      const hEnd = atk.halfEnd ?? 0.90;
+      const fStart = atk.fullStart ?? 0.62;
+      const fEnd = atk.fullEnd ?? 0.82;
+      const cStart = atk.counterStart ?? 0.69;
+      const cEnd = atk.counterEnd ?? 0.75;
+      const prog = Math.max(0, Math.min(1, (now - atk.startedAt) / atk.durationMs));
+
+      halfEl.classList.remove('hidden');
+      halfEl.style.left = `${hStart * 100}%`;
+      halfEl.style.width = `${(hEnd - hStart) * 100}%`;
+      goodEl.style.left = `${fStart * 100}%`;
+      goodEl.style.width = `${(fEnd - fStart) * 100}%`;
+      sliverEl.style.left = `${cStart * 100}%`;
+      sliverEl.style.width = `${(cEnd - cStart) * 100}%`;
+      cur.style.left = `${prog * 100}%`;
+      return;
+    }
+
+    // Mode 2: Attack STOP bar
+    if (!me.actionCmd) {
       widget.classList.add('hidden');
       return;
     }
     const cmd = me.actionCmd;
     widget.classList.remove('hidden');
+    halfEl.classList.add('hidden');
     widget.style.borderColor = cmd.weaponColor || '#e3be76';
     widget.style.boxShadow = `0 10px 28px rgba(0,0,0,0.72), 0 0 22px ${(cmd.weaponColor || '#fbbf24')}55`;
     $('timing-skill').textContent = `${elemMeta(cmd.element).icon} ${cmd.name}`;
     $('timing-prompt').textContent = cmd.prompt || `${cmd.weaponLabel || 'Weapon'} · STOP in gold!`;
 
-    const now = nowServer();
     const prog = Math.max(0, Math.min(1, (now - cmd.startedAt) / cmd.durationMs));
-    const goodEl = $('timing-good');
-    const sliverEl = $('timing-sliver');
-    const cur = $('timing-cursor');
-
     const gStart = cmd.goodStart ?? Math.max(0.08, (cmd.sweetStart ?? 0.5) - 0.14);
     const gEnd = cmd.goodEnd ?? Math.min(0.94, (cmd.sweetEnd ?? 0.7) + 0.14);
     const pStart = cmd.perfectStart ?? cmd.sweetStart ?? 0.58;
@@ -888,10 +910,7 @@
       }));
       renderer.render({ ...state, enemy: clonedEnemy, players: clonedPlayers }, myId, sn, dt);
       const me = clonedPlayers.find((p) => p.id === myId);
-      renderTimingWidget(me);
-      if (clonedEnemy?.attack) {
-        $('enemy-cast-fill').style.width = `${clonedEnemy.attack.progress * 100}%`;
-      }
+      renderTimingWidget(me, clonedEnemy);
     }
     requestAnimationFrame(loop);
   }

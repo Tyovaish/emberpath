@@ -964,6 +964,15 @@ input[type="text"]:focus {
   background: linear-gradient(90deg, #f97316, #fbbf24, #fef08a);
   transition: width 0.06s linear;
 }
+.timing-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(56, 189, 248, 0.25);
+  border-left: 1px solid rgba(125, 211, 252, 0.72);
+  border-right: 1px solid rgba(125, 211, 252, 0.72);
+  z-index: 0;
+}
 .timing-good {
   position: absolute;
   top: 0;
@@ -994,7 +1003,16 @@ input[type="text"]:focus {
   z-index: 3;
 }
 
-/* Contextual simplified bottom dock panels */
+/* Contextual simplified bottom dock panels — FIXED HEIGHT so canvas never shifts or distorts! */
+.combat-dock .action-bar-wrap,
+.combat-dock .dock-contextual,
+.combat-dock .dock-wait {
+  height: 76px;
+  min-height: 76px;
+  max-height: 76px;
+  box-sizing: border-box;
+  align-items: center;
+}
 .dock-contextual {
   display: flex;
   justify-content: center;
@@ -1011,7 +1029,8 @@ input[type="text"]:focus {
   justify-content: center;
   gap: 2px;
   width: 100%;
-  min-height: 76px;
+  height: 100%;
+  min-height: 68px;
   border-radius: 12px;
   border: 2px solid var(--brass-bright);
   padding: 10px 16px;
@@ -1024,14 +1043,15 @@ input[type="text"]:focus {
 .big-btn-icon { font-size: 20px; line-height: 1; }
 .big-btn-label {
   font-family: 'Cinzel', serif;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: 0.1em;
 }
 .big-btn-sub {
   font-size: 11px;
   font-weight: 600;
-  opacity: 0.9;
+  opacity: 0.92;
+  text-align: center;
 }
 .stop-btn {
   max-width: 440px;
@@ -1056,7 +1076,6 @@ input[type="text"]:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 54px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(184, 145, 82, 0.22);
@@ -1640,6 +1659,15 @@ kbd {
     flex: 0 0 auto;
     min-width: 116px;
     padding: 5px 7px;
+  }
+
+  /* Fixed 127px action slot across Attack / STOP / BLOCK / Wait so canvas NEVER shifts! */
+  .combat-dock .action-bar-wrap,
+  .combat-dock .dock-contextual,
+  .combat-dock .dock-wait {
+    height: 127px;
+    min-height: 127px;
+    max-height: 127px;
   }
 
   /* 3x2 thumb-zone action grid: big, reachable, labeled */
