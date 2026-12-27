@@ -586,30 +586,36 @@
       `;
     }).join('');
 
-    // Skill buttons (turn-based cooldowns, level unlocks, AP costs, & timing badges!)
-    const myCls = meta.classes[me.classId];
-    if (myCls) {
-      const wpBonus = meta.weaponProfiles?.[me.equipped?.weapon?.style]?.bonusChains || 0;
-      $('skill-buttons').innerHTML = myCls.skills.map((s) => {
+    // Skill buttons (turn-based cooldowns, custom drafted skills, AP costs, & status/buff badges!)
+    const mySkills = Array.isArray(me.skills) && me.skills.length > 0
+      ? me.skills
+      : (meta.classes[me.classId]?.skills || []);
+    if (mySkills.length > 0) {
+      $('skill-buttons').innerHTML = mySkills.map((s, idx) => {
         const em = elemMeta(s.element);
         const reqLvl = s.unlockLevel || 1;
         const locked = (me.level || 1) < reqLvl;
         const turnsLeft = Math.max(0, Math.floor(me.cooldowns?.[s.id] || 0));
-        const cost = s.ap ?? s.mana ?? 0;
-        const gain = s.apGain ?? s.manaGain ?? 0;
+        const isAllAp = Boolean(s.spendAllAp);
+        const cost = isAllAp ? 1 : (s.ap ?? s.mana ?? 0);
         const noAp = me.mana < cost;
-        const isWeak = !locked && e.weakElement === s.element;
-        const maxC = Math.min(3, (s.maxChains || 1) + wpBonus);
-        const chainTag = !locked && maxC > 1 ? ` · ×${maxC}` : '';
+        const isWeak = !locked && (s.mult || 0) > 0 && e.weakElement === s.element;
         const doubleTag = !locked && s.timingPattern === 'double_block' ? ' · 2▮' : '';
-        const statusTag = s.inflict === 'burn' ? ' · BRN' : (s.inflict === 'freeze' ? ' · FRZ' : (s.inflict === 'paralyze' ? ' · PAR' : ''));
+        const statusTag = s.inflict === 'burn'
+          ? ' · BRN'
+          : (s.inflict === 'freeze'
+              ? ' · FRZ'
+              : (s.inflict === 'paralyze'
+                  ? ' · PAR'
+                  : (s.type === 'party_heal'
+                      ? ' · HEAL'
+                      : ((s.type === 'party_buff' || s.type === 'party_shield_buff') ? ' · BUFF' : ''))));
         const disabled = locked || !me.alive || !isMyTurn || turnsLeft > 0 || noAp;
-        const metaText = locked
-          ? `LV ${reqLvl}`
-          : `${cost} AP${statusTag}${doubleTag}`;
+        const costText = isAllAp ? 'ALL AP' : `${cost} AP`;
+        const metaText = locked ? `LV ${reqLvl}` : `${costText}${statusTag}${doubleTag}`;
         return `
           <button type="button" class="skill-btn ${isWeak ? 'weak-match' : ''} ${locked ? 'locked' : ''}" data-skill="${s.id}" ${disabled ? 'disabled' : ''} title="${locked ? `Unlocks at Level ${reqLvl}` : s.desc}">
-            <span class="key-cap">${s.key}</span>
+            <span class="key-cap">${s.key || (idx + 1)}</span>
             <span class="skill-elem-dot" style="background:${em.color};box-shadow:0 0 8px ${em.color}"></span>
             <span class="skill-icon">${locked ? '🔒' : s.icon}</span>
             <span class="skill-name">${s.name}</span>
@@ -787,31 +793,68 @@
     const me = getMe();
     const drop = state.lootDrop;
     if (!me || !drop) return;
-    const sig = drop.items.map((i) => i.id).join(',');
+    const choices = state.levelUpChoices || [];
+    const sig = `${drop.items.map((i) => i.id).join(',')}|${choices.map((c) => c.id).join(',')}|${drop.xpGain}`;
     if (sig === lastLootSig) return;
     lastLootSig = sig;
-    unseenLoot = true;
+    if (drop.items.length > 0) unseenLoot = true;
 
     const xpPart = drop.xpGain ? `+${drop.xpGain} XP · ` : '';
     const lvlPart = drop.leveledUp
-      ? `LEVEL UP → LV ${drop.newLevel}!${drop.unlockedSkills?.length ? ` Unlocked: ${drop.unlockedSkills.join(', ')}` : ''}`
+      ? `LEVEL UP → LV ${drop.newLevel}!`
       : `LV ${me.level || 1} (${me.xp || 0}/${me.xpToNext || 100} XP)`;
     $('loot-shards-note').textContent = `${xpPart}+${drop.shards} Shards · ${lvlPart}`;
-    $('loot-drop-grid').innerHTML = drop.items.map((item) => {
-      const comp = me.equipped[item.slot];
-      return renderItemCard(item, {
-        compareTo: comp,
-        actions: `<button type="button" class="btn-mini accent" data-quick-equip="${item.id}">Equip Now</button>`,
-      });
-    }).join('');
 
-    $('loot-drop-grid').querySelectorAll('button[data-quick-equip]').forEach((b) => {
-      b.addEventListener('click', () => {
-        send({ type: 'equip_item', itemId: b.dataset.quickEquip });
-        b.textContent = 'Equipped ✓';
-        b.disabled = true;
+    const lvlSec = $('level-up-section');
+    const lvlGrid = $('level-up-grid');
+    if (lvlSec && lvlGrid) {
+      if (choices.length > 0) {
+        lvlSec.classList.remove('hidden');
+        lvlGrid.innerHTML = choices.map((c) => {
+          const isSkill = c.kind === 'skill';
+          const slotLabel = isSkill ? `SKILL · SLOT ${(c.replaceSlot ?? 0) + 1}` : 'PASSIVE TRAIT';
+          return `
+            <button type="button" class="level-up-card" data-lvl-choice="${c.id}" data-lvl-slot="${c.replaceSlot ?? 0}">
+              <span class="level-up-badge ${isSkill ? 'skill' : ''}">${slotLabel}</span>
+              <div style="font-size:22px;line-height:1.1">${c.icon || '✦'}</div>
+              <strong style="color:${c.color || '#fef08a'}">${c.name}</strong>
+              <span>${c.desc}</span>
+            </button>
+          `;
+        }).join('');
+        lvlGrid.querySelectorAll('button[data-lvl-choice]').forEach((b) => {
+          b.addEventListener('click', () => {
+            send({
+              type: 'pick_level_up',
+              choiceId: b.dataset.lvlChoice,
+              slotIndex: Number(b.dataset.lvlSlot),
+            });
+          });
+        });
+      } else {
+        lvlSec.classList.add('hidden');
+      }
+    }
+
+    if (drop.items.length === 0) {
+      $('loot-drop-grid').innerHTML = '<p class="muted-note" style="text-align:center;grid-column:1/-1">No gear dropped this fight — claim your XP &amp; Shards!</p>';
+    } else {
+      $('loot-drop-grid').innerHTML = drop.items.map((item) => {
+        const comp = me.equipped[item.slot];
+        return renderItemCard(item, {
+          compareTo: comp,
+          actions: `<button type="button" class="btn-mini accent" data-quick-equip="${item.id}">Equip Now</button>`,
+        });
+      }).join('');
+
+      $('loot-drop-grid').querySelectorAll('button[data-quick-equip]').forEach((b) => {
+        b.addEventListener('click', () => {
+          send({ type: 'equip_item', itemId: b.dataset.quickEquip });
+          b.textContent = 'Equipped ✓';
+          b.disabled = true;
+        });
       });
-    });
+    }
   }
 
   function renderCampModal() {
@@ -1182,8 +1225,10 @@
         triggerPrimaryTimingInput();
       } else if (['1', '2', '3'].includes(e.key) && state?.phase === 'combat') {
         const me = getMe();
-        const cls = me && meta.classes[me.classId];
-        const skill = cls?.skills[Number(e.key) - 1];
+        const mySkills = Array.isArray(me?.skills) && me.skills.length > 0
+          ? me.skills
+          : (me && meta.classes[me.classId]?.skills);
+        const skill = mySkills?.[Number(e.key) - 1];
         if (skill) {
           window.AudioFX.unlock();
           send({ type: 'cast_skill', skillId: skill.id });

@@ -6,6 +6,7 @@ const {
   REACTIONS,
   CLASSES,
   WEAPON_PROFILES,
+  LEVEL_UP_POOL,
   xpForNextLevel,
   COMPANION_PRESETS,
   MONSTERS,
@@ -77,11 +78,26 @@ class GameRoom {
     this.selectedEnemyId = null;
     this.activeAttackerId = null;
     this.enemyTurnQueue = [];
+    this.pendingRoundReset = false;
+    this.pendingTransition = null; // { phase, at } to let final animation finish before screen swap
+    this.levelUpChoices = new Map(); // playerId -> choice[]
     this.tickTimer = setInterval(() => this.tick(), 50);
   }
 
   destroy() {
     clearInterval(this.tickTimer);
+  }
+
+  getPlayerSkills(player) {
+    if (player && Array.isArray(player.customSkills) && player.customSkills.length > 0) {
+      return player.customSkills.slice(0, 3);
+    }
+    const cls = CLASSES[player?.classId] || CLASSES.bladecaster;
+    return cls.skills.slice(0, 3);
+  }
+
+  hasTrait(player, traitId) {
+    return Boolean(player && Array.isArray(player.traits) && player.traits.includes(traitId));
   }
 
   emitEvent(evt) {
@@ -95,18 +111,21 @@ class GameRoom {
     const a = player.equipped.armor;
     const affixes = [...(w?.affixes || []), ...(a?.affixes || [])];
     const sumAffix = (key) => affixes.filter((x) => x.key === key).reduce((s, x) => s + x.value, 0);
+    const hasBlood = this.hasTrait(player, 'bloodforged_edge');
+    const hasResolve = this.hasTrait(player, 'iron_resolve');
+    const hasReflex = this.hasTrait(player, 'quick_reflexes');
 
     const lvl = Math.max(1, player.level || 1);
-    const maxHp = Math.round(cls.baseHp + (lvl - 1) * 25 + (a?.hp || 0) + sumAffix('hpBonus') + (player.bonusMaxHp || 0));
+    const maxHp = Math.round(cls.baseHp + (lvl - 1) * 25 + (a?.hp || 0) + sumAffix('hpBonus') + (player.bonusMaxHp || 0) + (hasResolve ? 45 : 0));
     const atkRaw = cls.baseAtk + (lvl - 1) * 4 + (w?.atk || 0) + sumAffix('atkBonus');
-    const atk = Math.round(atkRaw * (1 + (player.bonusAtkPct || 0) / 100));
+    const atk = Math.round(atkRaw * (1 + ((player.bonusAtkPct || 0) + (hasBlood ? 16 : 0)) / 100));
     const def = Math.round(cls.baseDef + (lvl - 1) * 2 + (a?.def || 0) + sumAffix('defBonus'));
     const crit = clamp(cls.baseCrit + (w?.crit || 0) + sumAffix('crit') + (player.bonusCrit || 0), 5, 80);
-    const timingBonusMs = sumAffix('timingMs') + (player.bonusTimingMs || 0);
+    const timingBonusMs = sumAffix('timingMs') + (player.bonusTimingMs || 0) + (hasReflex ? 50 : 0);
     const elemPct = sumAffix('elemPct');
     const haste = clamp(sumAffix('haste'), 0, 40);
-    const lifesteal = clamp(sumAffix('lifesteal'), 0, 25);
-    const parryBonus = sumAffix('parryBonus');
+    const lifesteal = clamp(sumAffix('lifesteal') + (hasBlood ? 6 : 0), 0, 30);
+    const parryBonus = sumAffix('parryBonus') + (hasReflex ? 15 : 0);
 
     return {
       maxHp,
@@ -136,6 +155,8 @@ class GameRoom {
       level: 1,
       xp: 0,
       xpToNext: xpForNextLevel(1),
+      traits: [],
+      customSkills: cls.skills.slice(0, 3).map((s) => ({ ...s })),
       hp: 0,
       maxHp: 0,
       shield: 0,
@@ -346,6 +367,10 @@ class GameRoom {
         this.handleEventChoice(p, msg.choiceId);
         break;
       }
+      case 'pick_level_up': {
+        this.handlePickLevelUp(p, msg.choiceId, msg.slotIndex);
+        break;
+      }
       case 'return_map': {
         if (['loot', 'campfire', 'event', 'treasure'].includes(this.phase)) {
           if (this.phase === 'loot') {
@@ -366,6 +391,54 @@ class GameRoom {
     }
   }
 
+  generateLevelUpChoices(player) {
+    const ownedTraits = new Set(player.traits || []);
+    const ownedSkills = new Set(this.getPlayerSkills(player).map((s) => s.id));
+    const availTraits = LEVEL_UP_POOL.filter((c) => c.kind === 'trait' && !ownedTraits.has(c.id));
+    const availSkills = LEVEL_UP_POOL.filter((c) => c.kind === 'skill' && !ownedSkills.has(c.id));
+
+    const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+    const tPool = shuffle(availTraits);
+    const sPool = shuffle(availSkills);
+    const picks = [];
+    if (tPool.length) picks.push(tPool.shift());
+    if (sPool.length) picks.push(sPool.shift());
+    const rest = shuffle([...tPool, ...sPool]);
+    while (picks.length < 3 && rest.length > 0) picks.push(rest.shift());
+    return picks;
+  }
+
+  handlePickLevelUp(player, choiceId, slotIndex) {
+    const choices = this.levelUpChoices.get(player.id);
+    if (!choices) return;
+    const chosen = choices.find((c) => c.id === choiceId);
+    if (!chosen) return;
+
+    if (chosen.kind === 'trait') {
+      if (!player.traits) player.traits = [];
+      if (!player.traits.includes(chosen.id)) player.traits.push(chosen.id);
+      this.refreshPlayerStats(player, true);
+      if (chosen.id === 'iron_resolve') player.hp = Math.min(player.maxHp, player.hp + 45);
+      this.sendTo(player.id, { type: 'toast', text: `Trait learned: ${chosen.name}!` });
+    } else if (chosen.kind === 'skill' && chosen.skill) {
+      if (!Array.isArray(player.customSkills) || player.customSkills.length === 0) {
+        player.customSkills = this.getPlayerSkills(player).map((s) => ({ ...s }));
+      }
+      const targetSlot = clamp(
+        typeof slotIndex === 'number' ? slotIndex : (chosen.replaceSlot ?? 0),
+        0,
+        2
+      );
+      const key = String(targetSlot + 1);
+      player.customSkills[targetSlot] = { ...chosen.skill, key };
+      this.sendTo(player.id, { type: 'toast', text: `Skill equipped in slot ${key}: ${chosen.name}!` });
+    }
+
+    this.levelUpChoices.delete(player.id);
+    this.emitEvent({ kind: 'sound', sound: 'equip', playerId: player.id });
+    this.broadcast();
+  }
+
   resetRun() {
     this.map = generateSpireMap();
     this.currentNode = null;
@@ -377,6 +450,8 @@ class GameRoom {
     this.campUsedBy.clear();
     this.treasureChoices.clear();
     this.lootDrops.clear();
+    this.levelUpChoices.clear();
+    this.pendingTransition = null;
     this.enemyAtkMult = 1.0;
     this.enemyCountCleared = 0;
     this.runSeed = Math.floor(Math.random() * 999999);
@@ -384,6 +459,10 @@ class GameRoom {
       const cls = CLASSES[p.classId];
       p.equipped = generateStarterLoadout(cls);
       p.inventory = [];
+      p.traits = [];
+      p.customSkills = cls.skills.slice(0, 3).map((s) => ({ ...s }));
+      p.atkBuffTurns = 0;
+      p.defBuffTurns = 0;
       p.bonusMaxHp = 0;
       p.bonusAtkPct = 0;
       p.bonusCrit = 0;
@@ -505,6 +584,7 @@ class GameRoom {
       vulnUntil: 0,
       burnUntil: 0,
       burnTurns: 0,
+      burnStacks: 0,
       burnTickAt: 0,
       burnDmg: 0,
       freezeTurns: 0,
@@ -623,11 +703,13 @@ class GameRoom {
     this.activeAttackerId = null;
     this.enemyTurnQueue = [];
 
-    // Decrement turn-based cooldowns by 1 round
+    // Decrement turn-based cooldowns & buffs by 1 round
     for (const p of this.players.values()) {
       for (const k of Object.keys(p.cooldowns)) {
         p.cooldowns[k] = Math.max(0, (p.cooldowns[k] || 0) - 1);
       }
+      if (p.atkBuffTurns > 0) p.atkBuffTurns -= 1;
+      if (p.defBuffTurns > 0) p.defBuffTurns -= 1;
       p.blockState = null;
     }
 
@@ -775,11 +857,14 @@ class GameRoom {
     const e = attacker;
     const now = Date.now();
 
-    // Burn DoT ticks at the start of enemy's turn
+    // Burn DoT ticks at the start of enemy's turn (scales with Burn stacks!)
     if ((e.burnTurns || 0) > 0 && e.burnDmg > 0) {
+      const stacks = Math.max(1, e.burnStacks || 1);
+      const tickDmg = Math.round(e.burnDmg * stacks);
       e.burnTurns = Math.max(0, e.burnTurns - 1);
-      e.hp = Math.max(0, e.hp - e.burnDmg);
-      this.emitEvent({ kind: 'combat_text', target: 'enemy', text: `${e.burnDmg}`, sub: 'BURN', color: '#fb923c' });
+      if (e.burnTurns === 0) e.burnStacks = 0;
+      e.hp = Math.max(0, e.hp - tickDmg);
+      this.emitEvent({ kind: 'combat_text', target: 'enemy', text: `${tickDmg}`, sub: stacks > 1 ? `BURN ×${stacks}` : 'BURN', color: '#fb923c' });
       if (e.hp <= 0) {
         this.handleEnemyDefeated();
         return;
@@ -1016,8 +1101,7 @@ class GameRoom {
     if (this.phase !== 'combat' || !this.enemy || !player.alive) return;
     if (player.actionCmd) return;
     if (this.turnPhase !== 'player' || this.turnActorId !== player.id) return;
-    const cls = CLASSES[player.classId];
-    const skill = cls.skills.find((s) => s.id === skillId);
+    const skill = this.getPlayerSkills(player).find((s) => s.id === skillId);
     if (!skill) return;
 
     const reqLvl = skill.unlockLevel || 1;
@@ -1029,18 +1113,19 @@ class GameRoom {
     const now = Date.now();
     const turnsLeft = player.cooldowns[skill.id] || 0;
     if (turnsLeft > 0) return;
-    const cost = skill.ap ?? skill.mana ?? 0;
-    if (player.mana < cost) {
-      this.sendTo(player.id, { type: 'toast', text: `Need ${cost} AP!` });
+    const isAllAp = Boolean(skill.spendAllAp);
+    const cost = isAllAp ? Math.max(1, player.mana) : (skill.ap ?? skill.mana ?? 0);
+    if (player.mana < (isAllAp ? 1 : cost)) {
+      this.sendTo(player.id, { type: 'toast', text: `Need ${isAllAp ? 1 : cost} AP!` });
       return;
     }
 
     // Deduct AP & apply turn-based cooldown (+1 offset since current turn is in progress)
-    player.mana = clamp(player.mana - cost, 0, player.maxMana);
+    player.mana = isAllAp ? 0 : clamp(player.mana - cost, 0, player.maxMana);
     player.cooldowns[skill.id] = skill.cdTurns > 0 ? skill.cdTurns + 1 : 0;
     player.actionCmd = this.buildStopCommand({
       skillId: skill.id,
-      name: skill.name,
+      name: isAllAp ? `${skill.name} (${cost} AP)` : skill.name,
       element: skill.element,
       isBasic: false,
       player,
@@ -1050,6 +1135,7 @@ class GameRoom {
       timingTight: Boolean(skill.timingTight),
       movingCenter: Boolean(skill.movingCenter),
     });
+    player.actionCmd.apSpent = cost;
     player.anim = { kind: 'windup', ts: now, element: skill.element };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
     this.broadcast();
@@ -1162,6 +1248,12 @@ class GameRoom {
     const isFirstHit = chainStep === 1;
     const hitScale = isFirstHit ? 1.0 : 0.52;
 
+    // Momentum Flow passive trait: 40% chance to refund +1 AP on Perfect hit
+    if (isPerfect && this.hasTrait(player, 'momentum_flow') && Math.random() < 0.4) {
+      player.mana = clamp(player.mana + 1, 0, player.maxMana);
+      this.emitEvent({ kind: 'combat_text', target: player.id, text: '+1 AP', sub: 'MOMENTUM', color: '#2dd4bf' });
+    }
+
     if (cmd.isBasic) {
       if (isFirstHit) {
         const staffBonus = (isPerfect && (cmd.manaBonus || 0) > 0) ? 1 : 0;
@@ -1175,8 +1267,7 @@ class GameRoom {
         canInterrupt: false,
       });
     } else {
-      const cls = CLASSES[player.classId];
-      const skill = cls.skills.find((s) => s.id === cmd.skillId);
+      const skill = this.getPlayerSkills(player).find((s) => s.id === cmd.skillId);
       if (skill) {
         const apGain = skill.apGain ?? skill.manaGain ?? 0;
         if (isFirstHit && apGain > 0) {
@@ -1185,8 +1276,33 @@ class GameRoom {
           player.mana = clamp(player.mana + 1, 0, player.maxMana);
         }
 
-        if (isFirstHit && skill.type === 'party_heal') {
-          const healAmt = Math.round((player.stats.atk * skill.healMult + 24) * timingMult);
+        if (isFirstHit && skill.type === 'party_buff') {
+          const turns = skill.buffTurns || 3;
+          for (const ally of this.players.values()) {
+            if (!ally.alive) continue;
+            ally.atkBuffTurns = Math.max(ally.atkBuffTurns || 0, turns);
+          }
+          this.emitEvent({
+            kind: 'callout',
+            text: skill.name.toUpperCase() + '!',
+            sub: `PARTY +30% ATK · ${turns}T`,
+            color: '#fb923c',
+          });
+          this.emitEvent({ kind: 'combat_text', target: 'party', text: '+30% ATK', sub: `${turns} TURNS`, color: '#fbbf24' });
+          this.emitEvent({ kind: 'sound', sound: 'horn' });
+        } else if (isFirstHit && skill.type === 'party_shield_buff') {
+          const shAmt = Math.round((player.stats.atk * skill.shieldMult + player.stats.def * 1.8) * timingMult);
+          const turns = skill.buffTurns || 2;
+          for (const ally of this.players.values()) {
+            if (!ally.alive) continue;
+            ally.shield = Math.min(ally.maxHp * 0.8, ally.shield + shAmt);
+            ally.defBuffTurns = Math.max(ally.defBuffTurns || 0, turns);
+          }
+          this.emitEvent({ kind: 'callout', text: 'AEGIS HYMN!', sub: `+${shAmt} SHD · -25% DMG`, color: '#7dd3fc' });
+          this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${shAmt} SHD`, sub: `DEF +${turns}T`, color: '#7dd3fc' });
+          this.emitEvent({ kind: 'sound', sound: 'shield' });
+        } else if (isFirstHit && skill.type === 'party_heal') {
+          const healAmt = Math.round((player.stats.atk * skill.healMult + 28) * timingMult);
           for (const ally of this.players.values()) {
             if (!ally.alive) continue;
             ally.hp = clamp(ally.hp + healAmt, 0, ally.maxHp);
@@ -1195,7 +1311,7 @@ class GameRoom {
             kind: 'combat_text',
             target: 'party',
             text: `+${healAmt} HP`,
-            sub: isPerfect ? 'PERFECT MEND!' : (isGood ? 'GOOD!' : 'GLANCING'),
+            sub: isPerfect ? 'PERFECT MEND!' : (isGood ? 'GOOD!' : 'MENDED'),
             color: '#4ade80',
           });
           this.emitEvent({ kind: 'sound', sound: 'heal' });
@@ -1226,14 +1342,36 @@ class GameRoom {
           this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${healAmt} HP`, color: '#4ade80' });
         }
 
-        this.applyHitToEnemy(player, {
-          element: skill.element,
-          mult: skill.mult * hitScale * timingMult,
-          skillName: chainStep > 1 ? `Chain ×${chainStep}` : skill.name,
-          grade,
-          canInterrupt: (skill.type === 'interrupt' || skill.type === 'party_shield') && (!isDouble || isGood),
-          inflict: isFirstHit ? skill.inflict : null,
-        });
+        // Only strike enemy if the skill has offensive multiplier > 0
+        if ((skill.mult || 0) > 0) {
+          let effMult = skill.mult;
+          if (skill.spendAllAp && (cmd.apSpent || 0) > 0) {
+            effMult = 1.0 + 0.65 * cmd.apSpent;
+          }
+          if (skill.scalePerBurnStack && this.enemy) {
+            const stacks = this.enemy.burnStacks || 0;
+            if (stacks > 0) {
+              effMult *= (1 + stacks * skill.scalePerBurnStack);
+              this.emitEvent({ kind: 'callout', text: `RUPTURE ×${stacks}!`, sub: `+${Math.round(stacks * skill.scalePerBurnStack * 100)}% BURN DMG`, color: '#fb923c' });
+            }
+          }
+          if (skill.bonusVsFrozen && this.enemy && (this.enemy.freezeTurns || 0) > 0) {
+            effMult *= skill.bonusVsFrozen;
+          }
+          if (skill.applyVuln && grade !== 'miss' && this.enemy) {
+            this.enemy.vulnUntil = Math.max(this.enemy.vulnUntil || 0, Date.now() + 8000);
+          }
+
+          this.applyHitToEnemy(player, {
+            element: skill.element,
+            mult: effMult * hitScale * timingMult,
+            skillName: chainStep > 1 ? `Chain ×${chainStep}` : skill.name,
+            grade,
+            canInterrupt: (skill.type === 'interrupt' || skill.type === 'party_shield') && (!isDouble || isGood),
+            inflict: isFirstHit ? skill.inflict : null,
+            burnStacksAdd: isFirstHit ? (skill.burnStacks || 1) : 0,
+          });
+        }
       }
     }
 
@@ -1269,16 +1407,26 @@ class GameRoom {
     this.broadcast();
   }
 
-  applyHitToEnemy(player, { element, mult, skillName, grade, canInterrupt, inflict }) {
+  applyHitToEnemy(player, { element, mult, skillName, grade, canInterrupt, inflict, burnStacksAdd = 1 }) {
     const e = this.enemy;
     if (!e || e.hp <= 0) return;
 
     const now = Date.now();
     const isWeak = e.weakElement === element;
     let dmg = player.stats.atk * mult * (1 + player.stats.elemPct / 100);
+    if ((player.atkBuffTurns || 0) > 0) dmg *= 1.3;
     if (isWeak) dmg *= 1.38;
     if (now < e.vulnUntil) dmg *= 1.3;
     if (now < e.staggerUntil) dmg *= 1.45;
+    if (this.hasTrait(player, 'pyre_detonation') && (e.burnStacks || 0) > 0) {
+      dmg *= 1 + (e.burnStacks || 0) * 0.18;
+    }
+    if (this.hasTrait(player, 'glacial_precision') && (e.freezeTurns || 0) > 0) {
+      dmg *= 1.25;
+    }
+    if (this.hasTrait(player, 'static_overload') && (e.paralyzeTurns || 0) > 0) {
+      dmg *= 1.35;
+    }
 
     // Elemental Reactions
     let reactionName = null;
@@ -1312,11 +1460,15 @@ class GameRoom {
       e.aura = { element, expiresAt: now + 8500 };
     }
 
-    // Skill status inflictions (Burn, Freeze = easier to block, Paralyze)
+    // Skill status inflictions (Stacking Burn, Freeze = easier to block, Paralyze)
+    const maxBurnStacks = this.hasTrait(player, 'smoldering_oil') ? 5 : 3;
+    const bonusOil = this.hasTrait(player, 'smoldering_oil') && element === 'pyro' ? 1 : 0;
     if (inflict === 'burn' && grade !== 'miss') {
+      const add = Math.max(1, burnStacksAdd || 1) + bonusOil;
+      e.burnStacks = Math.min(maxBurnStacks, (e.burnStacks || 0) + add);
       e.burnTurns = Math.max(e.burnTurns || 0, grade === 'perfect' ? 4 : 3);
-      e.burnDmg = Math.max(14, Math.round(player.stats.atk * (grade === 'perfect' ? 0.58 : 0.42)));
-      this.emitEvent({ kind: 'callout', text: 'BURNED!', sub: `${e.burnDmg}/TURN · ${e.burnTurns}T`, color: '#fb923c' });
+      e.burnDmg = Math.max(e.burnDmg || 0, Math.max(12, Math.round(player.stats.atk * (grade === 'perfect' ? 0.38 : 0.28))));
+      this.emitEvent({ kind: 'callout', text: `BURN ×${e.burnStacks}!`, sub: `${Math.round(e.burnDmg * e.burnStacks)}/TURN · ${e.burnTurns}T`, color: '#fb923c' });
     } else if (inflict === 'freeze' && grade !== 'miss') {
       e.freezeTurns = Math.max(e.freezeTurns || 0, grade === 'perfect' ? 3 : 2);
       this.emitEvent({ kind: 'callout', text: 'FROZEN!', sub: 'EASIER TO BLOCK!', color: '#7dd3fc' });
@@ -1324,9 +1476,10 @@ class GameRoom {
       e.paralyzeTurns = Math.max(e.paralyzeTurns || 0, grade === 'perfect' ? 3 : 2);
       if (grade === 'perfect') e.skipNextTurn = true;
       this.emitEvent({ kind: 'callout', text: 'PARALYZED!', sub: 'MAY SKIP TURN!', color: '#fde047' });
-    } else if (element === 'pyro' && grade === 'perfect') {
+    } else if (element === 'pyro' && (grade === 'perfect' || bonusOil > 0)) {
+      e.burnStacks = Math.min(maxBurnStacks, (e.burnStacks || 0) + 1);
       e.burnTurns = Math.max(e.burnTurns || 0, 2);
-      e.burnDmg = Math.max(10, Math.round(player.stats.atk * 0.32));
+      e.burnDmg = Math.max(e.burnDmg || 0, Math.max(10, Math.round(player.stats.atk * 0.24)));
     }
 
     // Check Interrupt / Break on enemy cast
@@ -1411,7 +1564,8 @@ class GameRoom {
     // During your OWN turn (no enemy attack active), pressing Guard gives shield + 1 AP + ends turn
     if (!this.enemy.attack) {
       if (this.turnPhase === 'player' && this.turnActorId === player.id && !player.actionCmd) {
-        const sh = Math.round(player.stats.def * 2.1 + 26);
+        const shBase = player.stats.def * 2.1 + 26;
+        const sh = Math.round(shBase * (this.hasTrait(player, 'iron_resolve') ? 1.3 : 1.0));
         player.shield = Math.min(player.maxHp * 0.75, player.shield + sh);
         player.mana = clamp(player.mana + 1, 0, player.maxMana);
         player.anim = { kind: 'block_perfect', ts: Date.now(), element: 'terra' };
@@ -1531,6 +1685,7 @@ class GameRoom {
 
       let raw = e.atk * atk.mult * (atk.isAoe ? 0.72 : 1.0);
       if (blockQuality === 'half') raw *= 0.5;
+      if ((p.defBuffTurns || 0) > 0) raw *= 0.75;
 
       const mit = 100 / (100 + p.stats.def * 2.4);
       let dmg = Math.max(1, Math.round(raw * mit));
@@ -1558,8 +1713,9 @@ class GameRoom {
 
     const anyAliveAfterHit = Array.from(this.players.values()).some((p) => p.alive);
     if (!anyAliveAfterHit) {
-      this.phase = 'defeat';
       this.emitEvent({ kind: 'sound', sound: 'defeat' });
+      this.emitEvent({ kind: 'callout', text: 'DEFEATED', sub: 'PARTY FALLEN', color: '#f87171' });
+      this.pendingTransition = { phase: 'defeat', at: Date.now() + 950 };
       this.broadcast();
       return;
     }
@@ -1672,15 +1828,16 @@ class GameRoom {
     if (isBoss) {
       if (node) node.cleared = true;
       for (const p of this.humanPlayers()) {
-        const drop = generateLoot({ tier: tier + 2, minRarity: 'epic', bonusLuck: 55 });
+        const drop = generateLoot({ tier: tier + 2, minRarity: 'rare', bonusLuck: 28 });
         p.inventory.unshift(drop);
       }
-      this.phase = 'victory';
+      this.emitEvent({ kind: 'callout', text: 'VICTORY!', sub: 'SPIRE CONQUERED', color: '#fbbf24' });
+      this.pendingTransition = { phase: 'victory', at: Date.now() + 950 };
       this.broadcast();
       return;
     }
 
-    // Generate randomized weapon/armor loot drops for every human player
+    // Generate rarer randomized weapon/armor loot drops for every human player
     this.lootDrops.clear();
     // Award XP & Shards (+35% bonus XP for multi-enemy encounters!)
     const shardsGain = (isElite ? 34 + tier * 5 : 18 + tier * 4) + (this.hadMultipleEnemies ? 10 : 0);
@@ -1701,11 +1858,10 @@ class GameRoom {
         p.hp = Math.min(p.maxHp, p.hp + 25);
       }
       const leveledUp = p.level > oldLevel;
-      const cls = CLASSES[p.classId];
-      const unlockedSkills = leveledUp && cls
-        ? cls.skills.filter((s) => (s.unlockLevel || 1) > oldLevel && (s.unlockLevel || 1) <= p.level).map((s) => s.name)
-        : [];
-      xpResults.set(p.id, { xpGain, leveledUp, newLevel: p.level, unlockedSkills });
+      if (leveledUp && !p.isBot) {
+        this.levelUpChoices.set(p.id, this.generateLevelUpChoices(p));
+      }
+      xpResults.set(p.id, { xpGain, leveledUp, newLevel: p.level, unlockedSkills: [] });
 
       // Small post-battle breather heal
       if (p.alive) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.14));
@@ -1717,18 +1873,21 @@ class GameRoom {
 
     for (const p of this.humanPlayers()) {
       const drops = [];
-      drops.push(generateLoot({
-        tier,
-        minRarity: isElite ? 'rare' : 'common',
-        bonusLuck: isElite ? 30 : 8,
-      }));
-      if (isElite || Math.random() < 0.36) {
+      // Rarer drops: 85% chance of 1 item on normal fights, 100% on elite; Mythic is ultra-rare
+      if (isElite || Math.random() < 0.85) {
+        drops.push(generateLoot({
+          tier,
+          minRarity: isElite ? 'uncommon' : 'common',
+          bonusLuck: isElite ? 14 : 2,
+        }));
+      }
+      if (isElite && Math.random() < 0.25) {
         const secondSlot = drops[0].slot === 'weapon' ? 'armor' : 'weapon';
         drops.push(generateLoot({
           tier,
           slot: secondSlot,
-          minRarity: isElite ? 'uncommon' : 'common',
-          bonusLuck: isElite ? 22 : 10,
+          minRarity: 'common',
+          bonusLuck: 8,
         }));
       }
       p.inventory.unshift(...drops);
@@ -1739,7 +1898,7 @@ class GameRoom {
 
     // Bots auto-equip upgrades they'd earn
     for (const bot of this.botPlayers()) {
-      const drop = generateLoot({ tier, minRarity: isElite ? 'rare' : 'common', bonusLuck: 14 });
+      const drop = generateLoot({ tier, minRarity: isElite ? 'uncommon' : 'common', bonusLuck: 5 });
       const curr = bot.equipped[drop.slot];
       if (!curr || drop.power > curr.power) {
         bot.equipped[drop.slot] = drop;
@@ -1747,7 +1906,9 @@ class GameRoom {
       }
     }
 
-    this.phase = 'loot';
+    // Let the final hit animation & floaters play out before opening the Spoils modal!
+    this.emitEvent({ kind: 'callout', text: 'VICTORY!', sub: isElite ? 'ELITE SLAIN' : 'FOE DEFEATED', color: '#fbbf24' });
+    this.pendingTransition = { phase: 'loot', at: Date.now() + 950 };
     this.broadcast();
   }
 
@@ -1994,6 +2155,16 @@ class GameRoom {
     const now = Date.now();
     this.lastTick = now;
 
+    if (this.pendingTransition) {
+      if (now >= this.pendingTransition.at) {
+        const nextPhase = this.pendingTransition.phase;
+        this.pendingTransition = null;
+        this.phase = nextPhase;
+        this.broadcast();
+      }
+      return;
+    }
+
     if (this.phase === 'map' && this.voteDeadline > 0 && now >= this.voteDeadline) {
       this.checkVoteCompletion();
     }
@@ -2072,6 +2243,10 @@ class GameRoom {
         level: p.level || 1,
         xp: p.xp || 0,
         xpToNext: p.xpToNext || xpForNextLevel(p.level || 1),
+        traits: p.traits || [],
+        skills: this.getPlayerSkills(p),
+        atkBuffTurns: p.atkBuffTurns || 0,
+        defBuffTurns: p.defBuffTurns || 0,
         hp: p.hp,
         maxHp: p.maxHp,
         shield: Math.round(p.shield),
@@ -2122,6 +2297,7 @@ class GameRoom {
         staggered: now < en.staggerUntil,
         vuln: now < en.vulnUntil,
         burning: (en.burnTurns || 0) > 0,
+        burnStacks: en.burnStacks || 0,
         frozen: (en.freezeTurns || 0) > 0,
         paralyzed: (en.paralyzeTurns || 0) > 0,
         aura: en.aura && now < en.aura.expiresAt ? en.aura : null,
@@ -2136,6 +2312,7 @@ class GameRoom {
         staggered: now < this.enemy.staggerUntil,
         vuln: now < this.enemy.vulnUntil,
         burning: (this.enemy.burnTurns || 0) > 0,
+        burnStacks: this.enemy.burnStacks || 0,
         frozen: (this.enemy.freezeTurns || 0) > 0,
         paralyzed: (this.enemy.paralyzeTurns || 0) > 0,
         aura: this.enemy.aura && now < this.enemy.aura.expiresAt ? this.enemy.aura : null,
@@ -2145,6 +2322,7 @@ class GameRoom {
         } : null,
       } : null,
       lootDrop: this.lootDrops.get(viewerId) || null,
+      levelUpChoices: this.levelUpChoices.get(viewerId) || null,
       treasureChoices: this.treasureChoices.get(viewerId) || null,
       campUsed: this.campUsedBy.has(viewerId),
       activeEvent: this.activeEvent,

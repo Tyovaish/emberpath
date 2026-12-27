@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'emberpath-pwa-v15';
+const CACHE_NAME = 'emberpath-pwa-v16';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -69,9 +69,9 @@ function rollRarity(minRarity = 'common', bonusLuck = 0) {
   const pool = order.slice(minIdx).map((id) => {
     const r = RARITIES[id];
     let w = r.weight;
-    if (id === 'rare') w += bonusLuck * 0.6;
-    if (id === 'epic') w += bonusLuck * 0.55;
-    if (id === 'mythic') w += bonusLuck * 0.3;
+    if (id === 'rare') w += bonusLuck * 0.22;
+    if (id === 'epic') w += bonusLuck * 0.11;
+    if (id === 'mythic') w += bonusLuck * 0.03;
     return { id, w };
   });
   const total = pool.reduce((sum, x) => sum + x.w, 0);
@@ -113,7 +113,7 @@ function computePower(item) {
 
 function generateLoot({ tier = 1, slot = null, minRarity = 'common', bonusLuck = 0, forcedElement = null, forcedStyle = null } = {}) {
   const chosenSlot = slot || (Math.random() < 0.52 ? 'weapon' : 'armor');
-  const rarityId = rollRarity(minRarity, bonusLuck + tier * 2.2);
+  const rarityId = rollRarity(minRarity, bonusLuck + tier * 1.0);
   const rarity = RARITIES[rarityId];
   const element = forcedElement || pick(ELEMENT_LIST);
   const levelScale = 1 + (tier - 1) * 0.22;

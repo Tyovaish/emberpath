@@ -23,11 +23,11 @@ const REACTIONS = {
 };
 
 const RARITIES = {
-  common: { id: 'common', name: 'Common', color: '#b5afa6', bg: 'rgba(181,175,166,0.12)', mult: 1.0, affixes: 1, weight: 46, salvage: 8 },
-  uncommon: { id: 'uncommon', name: 'Uncommon', color: '#4ade80', bg: 'rgba(74,222,128,0.13)', mult: 1.24, affixes: 2, weight: 29, salvage: 18 },
-  rare: { id: 'rare', name: 'Rare', color: '#38bdf8', bg: 'rgba(56,189,248,0.14)', mult: 1.52, affixes: 3, weight: 15, salvage: 36 },
-  epic: { id: 'epic', name: 'Epic', color: '#f43f5e', bg: 'rgba(244,63,94,0.14)', mult: 1.88, affixes: 4, weight: 8, salvage: 65 },
-  mythic: { id: 'mythic', name: 'Mythic', color: '#fbbf24', bg: 'rgba(251,191,36,0.16)', mult: 2.35, affixes: 5, weight: 2, salvage: 120 },
+  common: { id: 'common', name: 'Common', color: '#b5afa6', bg: 'rgba(181,175,166,0.12)', mult: 1.0, affixes: 1, weight: 62, salvage: 8 },
+  uncommon: { id: 'uncommon', name: 'Uncommon', color: '#4ade80', bg: 'rgba(74,222,128,0.13)', mult: 1.24, affixes: 2, weight: 25, salvage: 18 },
+  rare: { id: 'rare', name: 'Rare', color: '#38bdf8', bg: 'rgba(56,189,248,0.14)', mult: 1.52, affixes: 3, weight: 10, salvage: 36 },
+  epic: { id: 'epic', name: 'Epic', color: '#f43f5e', bg: 'rgba(244,63,94,0.14)', mult: 1.88, affixes: 4, weight: 2.5, salvage: 65 },
+  mythic: { id: 'mythic', name: 'Mythic', color: '#fbbf24', bg: 'rgba(251,191,36,0.16)', mult: 2.35, affixes: 5, weight: 0.5, salvage: 120 },
 };
 
 const CLASSES = {
@@ -282,6 +282,62 @@ const EVENTS = [
   },
 ];
 
+// Level-up choices: pick Passive Traits or evolved/synergy Skills (max 3 active skill slots!)
+const LEVEL_UP_POOL = [
+  // Passive Traits
+  { id: 'smoldering_oil', kind: 'trait', name: 'Smoldering Oil', icon: '🛢', color: '#f97316', desc: 'Burn stacks up to 5× (+1 extra stack on Pyro attacks).' },
+  { id: 'pyre_detonation', kind: 'trait', name: 'Pyre Detonation', icon: '💥', color: '#fb923c', desc: 'Deal +18% damage for every Burn stack on the foe.' },
+  { id: 'glacial_precision', kind: 'trait', name: 'Glacial Precision', icon: '💎', color: '#38bdf8', desc: 'Frozen foes take +25% dmg & give +35ms timing.' },
+  { id: 'static_overload', kind: 'trait', name: 'Static Overload', icon: '⚡', color: '#eab308', desc: 'Paralyzed foes take +35% dmg from all attacks.' },
+  { id: 'quick_reflexes', kind: 'trait', name: 'Quick Reflexes', icon: '⏱', color: '#fde047', desc: '+50ms timing window & +15% Counter damage.' },
+  { id: 'bloodforged_edge', kind: 'trait', name: 'Bloodforged Edge', icon: '🩸', color: '#f43f5e', desc: '+16% Attack Power & +6% Lifesteal.' },
+  { id: 'iron_resolve', kind: 'trait', name: 'Iron Resolve', icon: '🛡', color: '#84cc16', desc: '+45 Max HP & Guard grants +30% more Shield.' },
+  { id: 'momentum_flow', kind: 'trait', name: 'Momentum Flow', icon: '✦', color: '#2dd4bf', desc: 'Perfect strikes have a 40% chance to refund +1 AP.' },
+
+  // Synergy Skills (replaces chosen slot 1-3 on level-up)
+  {
+    id: 'cinder_rupture', kind: 'skill', replaceSlot: 0, name: 'Cinder Rupture', element: 'pyro', icon: '☄', color: '#f97316',
+    desc: '2 AP · +55% dmg per Burn stack on the enemy!',
+    skill: { id: 'cinder_rupture', name: 'Cinder Rupture', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'single', mult: 1.45, type: 'damage', scalePerBurnStack: 0.55, icon: '☄', desc: '2 AP · +55% dmg per Burn stack!' },
+  },
+  {
+    id: 'all_in_overdrive', kind: 'skill', replaceSlot: 2, name: 'All-In Overdrive', element: 'astral', icon: '🌠', color: '#fbbf24',
+    desc: 'ALL AP · Moving 2-block · +65% dmg per AP spent!',
+    skill: { id: 'all_in_overdrive', name: 'All-In Overdrive', element: 'astral', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 1, mana: 1, spendAllAp: true, timingPattern: 'double_block', movingCenter: true, mult: 1.0, type: 'interrupt', icon: '🌠', desc: 'Spends ALL AP · +65% dmg per AP spent!' },
+  },
+  {
+    id: 'inferno_lash', kind: 'skill', replaceSlot: 0, name: 'Inferno Lash', element: 'pyro', icon: '🔥', color: '#fb923c',
+    desc: '1 AP · 2-block · Applies 2 Burn stacks on hit!',
+    skill: { id: 'inferno_lash', name: 'Inferno Lash', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'double_block', mult: 1.5, type: 'damage', inflict: 'burn', burnStacks: 2, icon: '🔥', desc: '1 AP · 2-block · Applies 2 Burn stacks!' },
+  },
+  {
+    id: 'cryo_shatter', kind: 'skill', replaceSlot: 1, name: 'Cryo Shatter', element: 'cryo', icon: '❄', color: '#38bdf8',
+    desc: '2 AP · 2-block · +55% vs Frozen + Armor Break!',
+    skill: { id: 'cryo_shatter', name: 'Cryo Shatter', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.9, type: 'damage', bonusVsFrozen: 1.55, applyVuln: true, inflict: 'freeze', icon: '❄', desc: '2 AP · +55% vs Frozen + Armor Break!' },
+  },
+  {
+    id: 'volt_arc', kind: 'skill', replaceSlot: 2, name: 'Volt Arc', element: 'volt', icon: '⚡', color: '#eab308',
+    desc: '2 AP · Chain ×2 · Paralyzes foe!',
+    skill: { id: 'volt_arc', name: 'Volt Arc', element: 'volt', unlockLevel: 1, maxChains: 2, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'single', mult: 1.65, type: 'interrupt', inflict: 'paralyze', icon: '⚡', desc: '2 AP · Chain ×2 · Paralyzes foe!' },
+  },
+  // Buff & Healing Spells
+  {
+    id: 'war_cry', kind: 'skill', replaceSlot: 1, name: 'War Cry', element: 'pyro', icon: '📣', color: '#f97316',
+    desc: '1 AP · Buff: Party +30% ATK & +15% Crit (3 turns)!',
+    skill: { id: 'war_cry', name: 'War Cry', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'party_buff', buffKind: 'atk', buffTurns: 3, icon: '📣', desc: '1 AP · Party +30% ATK & +15% Crit (3T)!' },
+  },
+  {
+    id: 'ember_mend', kind: 'skill', replaceSlot: 1, name: 'Ember Mend', element: 'terra', icon: '✚', color: '#4ade80',
+    desc: '2 AP · Heal: Restores big HP to the whole party!',
+    skill: { id: 'ember_mend', name: 'Ember Mend', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 0, type: 'party_heal', healMult: 2.8, icon: '✚', desc: '2 AP · 2-block · Heal whole party!' },
+  },
+  {
+    id: 'aegis_hymn', kind: 'skill', replaceSlot: 2, name: 'Aegis Hymn', element: 'astral', icon: '🛡', color: '#7dd3fc',
+    desc: '2 AP · Buff: Party Shield + 25% dmg reduction (2T)!',
+    skill: { id: 'aegis_hymn', name: 'Aegis Hymn', element: 'astral', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 0, type: 'party_shield_buff', shieldMult: 2.6, buffTurns: 2, icon: '🛡', desc: '2 AP · 2-block · Party Shield + DEF buff!' },
+  },
+];
+
 function getBiomeForRow(row) {
   for (const b of BIOMES) {
     if (b.rows.includes(row)) return b;
@@ -296,6 +352,7 @@ module.exports = {
   RARITIES,
   CLASSES,
   WEAPON_PROFILES,
+  LEVEL_UP_POOL,
   xpForNextLevel,
   COMPANION_PRESETS,
   BIOMES,
