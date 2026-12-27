@@ -1692,29 +1692,39 @@ kbd {
     max-height: 127px;
   }
 
-  /* 4x2 thumb-zone action grid: Strike + 6 Skills + Guard in exact 127px slot! */
+  /* Clean 5-button thumb-zone layout: 3 status skills on row 1, wide Strike + Guard on row 2! */
   .action-bar-wrap {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     gap: 6px;
   }
   .skill-buttons {
     display: contents;
   }
   .skill-btn {
+    grid-column: span 2;
+    order: 1;
     width: 100%;
     height: 60px;
     border-radius: 10px;
     padding: 2px;
   }
-  .skill-icon { font-size: 18px; }
+  .strike-btn {
+    grid-column: span 3;
+    order: 2;
+  }
+  .block-btn {
+    grid-column: span 3;
+    order: 3;
+  }
+  .skill-icon { font-size: 19px; }
   .skill-name {
     display: block;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 700;
   }
   .skill-meta {
-    font-size: 8px;
+    font-size: 8.5px;
   }
   .key-cap { display: none; }
   .combat-hint { display: none; }

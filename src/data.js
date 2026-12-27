@@ -47,12 +47,9 @@ const CLASSES = {
     starterWeaponStyle: 'runeblade',
     starterArmorStyle: 'brigandine',
     skills: [
-      { id: 'ember_slash', key: '1', name: 'Ember Slash', element: 'pyro', unlockLevel: 1, maxChains: 2, cd: 0, cdTurns: 0, ap: 0, apGain: 1, mana: 0, manaGain: 1, timingPattern: 'single', mult: 1.35, type: 'damage', chainNext: 'cryo', icon: '🗡', desc: 'Swift fire strike · +1 AP · Up to ×2 chain.' },
-      { id: 'frost_feint', key: '2', name: 'Frost Feint', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'double_block', mult: 1.55, type: 'damage_shield', shieldMult: 1.0, chainNext: 'volt', icon: '❄', desc: 'Hit 2 consecutive blocks for frost slash + barrier.' },
-      { id: 'volt_riposte', key: '3', name: 'Volt Riposte', element: 'volt', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 2.0, type: 'interrupt', chainNext: 'astral', icon: '⚡', desc: 'Hit 2 consecutive blocks to break & stagger!' },
-      { id: 'astral_cleave', key: '4', name: 'Astral Cleave', element: 'astral', unlockLevel: 4, maxChains: 3, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'single', mult: 2.35, type: 'damage', chainNext: 'pyro', icon: '✦', desc: 'Radiant finisher · 3 AP · Up to ×3 chain!' },
-      { id: 'gale_flurry', key: '5', name: 'Gale Flurry', element: 'terra', unlockLevel: 5, maxChains: 2, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.85, type: 'damage_shield', shieldMult: 0.75, chainNext: 'pyro', icon: '◆', desc: '2-block earth flurry · Crystalize & chain ×2!' },
-      { id: 'solar_exec', key: '6', name: 'Solar Execution', element: 'pyro', unlockLevel: 6, maxChains: 1, cd: 4, cdTurns: 4, ap: 4, mana: 4, timingPattern: 'double_block', timingTight: true, mult: 3.15, type: 'interrupt', chainNext: 'astral', icon: '🔥', desc: 'Tight 2-block execution · Huge break damage!' },
+      { id: 'ember_brand', key: '1', name: 'Ember Brand', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.6, type: 'damage', inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Inflicts Burn (DoT for 3 enemy turns).' },
+      { id: 'frost_snare', key: '2', name: 'Frost Snare', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.75, type: 'damage_shield', shieldMult: 0.9, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block!).' },
+      { id: 'volt_sever', key: '3', name: 'Volt Sever', element: 'volt', unlockLevel: 3, maxChains: 2, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'double_block', movingCenter: true, mult: 2.35, type: 'interrupt', inflict: 'paralyze', chainNext: 'pyro', icon: '⚡', desc: '3 AP · Moving 2-block · Paralyzes foe!' },
     ],
   },
   stormweaver: {
@@ -71,12 +68,9 @@ const CLASSES = {
     starterWeaponStyle: 'staff',
     starterArmorStyle: 'vestments',
     skills: [
-      { id: 'cinder_bolt', key: '1', name: 'Cinder Bolt', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 0, cdTurns: 0, ap: 0, apGain: 1, mana: 0, manaGain: 1, timingPattern: 'single', mult: 1.45, type: 'damage', chainNext: 'volt', icon: '🔥', desc: 'Focused fireball · +1 AP.' },
-      { id: 'arc_lance', key: '2', name: 'Arc Lance', element: 'volt', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'double_block', mult: 2.05, type: 'interrupt', chainNext: 'cryo', icon: '⚡', desc: 'Hit 2 consecutive blocks to disrupt & stagger.' },
-      { id: 'glacial_ring', key: '3', name: 'Glacial Ring', element: 'cryo', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.7, type: 'damage_heal', healMult: 1.0, chainNext: 'pyro', icon: '❄', desc: 'Hit 2 consecutive blocks for nova + party heal.' },
-      { id: 'aether_nova', key: '4', name: 'Aether Nova', element: 'astral', unlockLevel: 4, maxChains: 3, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'single', mult: 2.7, type: 'damage', chainNext: 'cryo', icon: '✦', desc: 'Explosive finisher · 3 AP · Up to ×3 chain!' },
-      { id: 'quake_pulse', key: '5', name: 'Quake Pulse', element: 'terra', unlockLevel: 5, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.8, type: 'party_shield', shieldMult: 1.5, chainNext: 'volt', icon: '◆', desc: '2-block tremor · Party shield + earth aura!' },
-      { id: 'tempest_surge', key: '6', name: 'Tempest Surge', element: 'volt', unlockLevel: 6, maxChains: 1, cd: 4, cdTurns: 4, ap: 4, mana: 4, timingPattern: 'double_block', timingTight: true, mult: 3.35, type: 'interrupt', chainNext: 'cryo', icon: '🌩', desc: 'Tight 2-block storm cataclysm · Massive interrupt!' },
+      { id: 'cinder_hex', key: '1', name: 'Cinder Hex', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.7, type: 'damage', inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Inflicts Burn (DoT for 3 enemy turns).' },
+      { id: 'glacial_veil', key: '2', name: 'Glacial Veil', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.6, type: 'damage_heal', healMult: 0.95, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block) + heal.' },
+      { id: 'storm_jolt', key: '3', name: 'Storm Jolt', element: 'volt', unlockLevel: 3, maxChains: 2, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'double_block', movingCenter: true, mult: 2.55, type: 'interrupt', inflict: 'paralyze', chainNext: 'pyro', icon: '⚡', desc: '3 AP · Moving 2-block · Paralyzes foe!' },
     ],
   },
   ironwarden: {
@@ -95,12 +89,9 @@ const CLASSES = {
     starterWeaponStyle: 'warhammer',
     starterArmorStyle: 'plate',
     skills: [
-      { id: 'stone_slam', key: '1', name: 'Stone Slam', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 0, cdTurns: 0, ap: 0, apGain: 1, mana: 0, manaGain: 1, timingPattern: 'single', mult: 1.35, type: 'damage_shield', shieldMult: 0.95, chainNext: 'pyro', icon: '◆', desc: 'Heavy slam + armor crystal · +1 AP.' },
-      { id: 'sunfire_bash', key: '2', name: 'Sunfire Bash', element: 'pyro', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'double_block', mult: 1.8, type: 'interrupt', chainNext: 'cryo', icon: '🛡', desc: 'Hit 2 consecutive blocks to break & stagger!' },
-      { id: 'winter_mend', key: '3', name: 'Winter Mend', element: 'cryo', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 0.75, type: 'party_heal', healMult: 2.5, chainNext: 'terra', icon: '✚', desc: 'Hit 2 consecutive blocks to heal all allies.' },
-      { id: 'tempest_aegis', key: '4', name: 'Tempest Aegis', element: 'volt', unlockLevel: 4, maxChains: 2, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'single', mult: 1.7, type: 'party_shield', shieldMult: 2.5, chainNext: 'astral', icon: '⚡', desc: 'Fortify the entire party · 3 AP · Up to ×2 chain.' },
-      { id: 'ashen_rebuke', key: '5', name: 'Ashen Rebuke', element: 'pyro', unlockLevel: 5, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 2.15, type: 'damage_shield', shieldMult: 1.4, chainNext: 'cryo', icon: '🔥', desc: '2-block fiery counter-slam + heavy barrier!' },
-      { id: 'starfall_bastion', key: '6', name: 'Starfall Bastion', element: 'astral', unlockLevel: 6, maxChains: 1, cd: 4, cdTurns: 4, ap: 4, mana: 4, timingPattern: 'double_block', timingTight: true, mult: 2.6, type: 'party_shield', shieldMult: 3.1, chainNext: 'terra', icon: '✦', desc: 'Tight 2-block bastion · Huge hit & party shield!' },
+      { id: 'searing_crush', key: '1', name: 'Searing Crush', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.5, type: 'damage_shield', shieldMult: 0.9, inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Slam + shield · Inflicts Burn (3 turns).' },
+      { id: 'rime_bulwark', key: '2', name: 'Rime Bulwark', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.4, type: 'party_shield', shieldMult: 2.0, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier block) + party shield.' },
+      { id: 'thunder_bash', key: '3', name: 'Thunder Bash', element: 'volt', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'double_block', movingCenter: true, mult: 2.25, type: 'interrupt', inflict: 'paralyze', chainNext: 'pyro', icon: '⚡', desc: '3 AP · Moving 2-block · Paralyzes & breaks foe!' },
     ],
   },
 };
@@ -233,25 +224,25 @@ const BIOMES = [
 const MONSTERS = {
   normal: [
     // Ashwood
-    { id: 'moss_golem', name: 'Mossbound Sentinel', biome: 'ashwood', archetype: 'golem', baseHp: 460, atk: 30, def: 12, weakCycle: ['pyro', 'volt', 'terra'], castName: 'Quake Fist', castSec: 3.4, castMult: 1.75, color: '#65a30d', accent: '#a3e635' },
-    { id: 'ember_wolf', name: 'Cinderfang Alpha', biome: 'ashwood', archetype: 'beast', baseHp: 390, atk: 34, def: 8, weakCycle: ['cryo', 'terra', 'volt'], castName: 'Blazing Lunge', castSec: 2.9, castMult: 1.9, color: '#ea580c', accent: '#fdba74' },
-    { id: 'thorn_stalker', name: 'Hollow Stalker', biome: 'ashwood', archetype: 'knight', baseHp: 425, atk: 32, def: 11, weakCycle: ['pyro', 'astral', 'cryo'], castName: 'Reaping Arc', castSec: 3.2, castMult: 1.85, color: '#57534e', accent: '#f59e0b' },
+    { id: 'moss_golem', name: 'Mossbound Sentinel', biome: 'ashwood', archetype: 'golem', baseHp: 460, atk: 42, def: 12, weakCycle: ['pyro', 'volt', 'terra'], castName: 'Quake Fist', castSec: 3.4, castMult: 1.85, color: '#65a30d', accent: '#a3e635' },
+    { id: 'ember_wolf', name: 'Cinderfang Alpha', biome: 'ashwood', archetype: 'beast', baseHp: 390, atk: 46, def: 8, weakCycle: ['cryo', 'terra', 'volt'], castName: 'Blazing Lunge', castSec: 2.9, castMult: 2.0, color: '#ea580c', accent: '#fdba74' },
+    { id: 'thorn_stalker', name: 'Hollow Stalker', biome: 'ashwood', archetype: 'knight', baseHp: 425, atk: 44, def: 11, weakCycle: ['pyro', 'astral', 'cryo'], castName: 'Reaping Arc', castSec: 3.2, castMult: 1.95, color: '#57534e', accent: '#f59e0b' },
     // Frost Sanctum
-    { id: 'rime_knight', name: 'Rimeguard Templar', biome: 'frost_sanctum', archetype: 'knight', baseHp: 690, atk: 42, def: 16, weakCycle: ['pyro', 'volt', 'astral'], castName: 'Glacial Cleave', castSec: 3.2, castMult: 1.95, color: '#0284c7', accent: '#bae6fd' },
-    { id: 'frost_wraith', name: 'Cryo Revenant', biome: 'frost_sanctum', archetype: 'wraith', baseHp: 610, atk: 46, def: 11, weakCycle: ['volt', 'pyro', 'astral'], castName: 'Shivering Volley', castSec: 2.9, castMult: 2.0, color: '#38bdf8', accent: '#e0f2fe' },
-    { id: 'spire_drake', name: 'Galebound Drake', biome: 'frost_sanctum', archetype: 'dragon', baseHp: 750, atk: 44, def: 14, weakCycle: ['terra', 'cryo', 'pyro'], castName: 'Tempest Breath', castSec: 3.3, castMult: 2.0, color: '#ca8a04', accent: '#fef08a' },
+    { id: 'rime_knight', name: 'Rimeguard Templar', biome: 'frost_sanctum', archetype: 'knight', baseHp: 690, atk: 58, def: 16, weakCycle: ['pyro', 'volt', 'astral'], castName: 'Glacial Cleave', castSec: 3.2, castMult: 2.05, color: '#0284c7', accent: '#bae6fd' },
+    { id: 'frost_wraith', name: 'Cryo Revenant', biome: 'frost_sanctum', archetype: 'wraith', baseHp: 610, atk: 62, def: 11, weakCycle: ['volt', 'pyro', 'astral'], castName: 'Shivering Volley', castSec: 2.9, castMult: 2.1, color: '#38bdf8', accent: '#e0f2fe' },
+    { id: 'spire_drake', name: 'Galebound Drake', biome: 'frost_sanctum', archetype: 'dragon', baseHp: 750, atk: 60, def: 14, weakCycle: ['terra', 'cryo', 'pyro'], castName: 'Tempest Breath', castSec: 3.3, castMult: 2.1, color: '#ca8a04', accent: '#fef08a' },
     // Spire Throne
-    { id: 'obsidian_brute', name: 'Basalt Executioner', biome: 'spire_throne', archetype: 'golem', baseHp: 960, atk: 54, def: 20, weakCycle: ['cryo', 'volt', 'astral'], castName: 'Molten Slam', castSec: 3.1, castMult: 2.1, color: '#991b1b', accent: '#fb923c' },
-    { id: 'pyre_acolyte', name: 'Ashen Harbinger', biome: 'spire_throne', archetype: 'wraith', baseHp: 850, atk: 58, def: 14, weakCycle: ['cryo', 'terra', 'volt'], castName: 'Solar Condemnation', castSec: 2.8, castMult: 2.2, color: '#b91c1c', accent: '#fcd34d' },
+    { id: 'obsidian_brute', name: 'Basalt Executioner', biome: 'spire_throne', archetype: 'golem', baseHp: 960, atk: 74, def: 20, weakCycle: ['cryo', 'volt', 'astral'], castName: 'Molten Slam', castSec: 3.1, castMult: 2.2, color: '#991b1b', accent: '#fb923c' },
+    { id: 'pyre_acolyte', name: 'Ashen Harbinger', biome: 'spire_throne', archetype: 'wraith', baseHp: 850, atk: 78, def: 14, weakCycle: ['cryo', 'terra', 'volt'], castName: 'Solar Condemnation', castSec: 2.8, castMult: 2.3, color: '#b91c1c', accent: '#fcd34d' },
   ],
   elite: [
-    { id: 'ironbark_colossus', name: 'Ancient Ironbark', biome: 'ashwood', archetype: 'golem', baseHp: 920, atk: 44, def: 19, weakCycle: ['pyro', 'astral', 'volt', 'cryo'], castName: 'Root Cataclysm', castSec: 3.2, castMult: 2.2, color: '#3f6212', accent: '#bef264' },
-    { id: 'storm_valkyrie', name: 'Valyra, Storm Herald', biome: 'frost_sanctum', archetype: 'knight', baseHp: 1220, atk: 54, def: 21, weakCycle: ['terra', 'cryo', 'pyro', 'astral'], castName: 'Judgment Bolt', castSec: 3.0, castMult: 2.3, color: '#eab308', accent: '#fef9c3' },
-    { id: 'dread_wyrmling', name: 'Brimstone Sovereign', biome: 'spire_throne', archetype: 'dragon', baseHp: 1550, atk: 62, def: 24, weakCycle: ['cryo', 'volt', 'terra', 'astral'], castName: 'Hellfire Nova', castSec: 3.0, castMult: 2.35, color: '#dc2626', accent: '#fde047' },
+    { id: 'ironbark_colossus', name: 'Ancient Ironbark', biome: 'ashwood', archetype: 'golem', baseHp: 920, atk: 60, def: 19, weakCycle: ['pyro', 'astral', 'volt', 'cryo'], castName: 'Root Cataclysm', castSec: 3.2, castMult: 2.3, color: '#3f6212', accent: '#bef264' },
+    { id: 'storm_valkyrie', name: 'Valyra, Storm Herald', biome: 'frost_sanctum', archetype: 'knight', baseHp: 1220, atk: 74, def: 21, weakCycle: ['terra', 'cryo', 'pyro', 'astral'], castName: 'Judgment Bolt', castSec: 3.0, castMult: 2.4, color: '#eab308', accent: '#fef9c3' },
+    { id: 'dread_wyrmling', name: 'Brimstone Sovereign', biome: 'spire_throne', archetype: 'dragon', baseHp: 1550, atk: 84, def: 24, weakCycle: ['cryo', 'volt', 'terra', 'astral'], castName: 'Hellfire Nova', castSec: 3.0, castMult: 2.45, color: '#dc2626', accent: '#fde047' },
   ],
   boss: [
-    { id: 'ignis_cinderwyrm', name: 'Ignis, the Spire Wyrm', biome: 'spire_throne', archetype: 'dragon', baseHp: 2450, atk: 64, def: 24, weakCycle: ['cryo', 'volt', 'terra', 'astral', 'pyro'], castName: 'Cinderfall Apocalypse', castSec: 3.1, castMult: 2.5, color: '#b91c1c', accent: '#fbbf24' },
-    { id: 'aetherius_hollow', name: 'Aetherius, Hollow Crown', biome: 'spire_throne', archetype: 'boss_king', baseHp: 2700, atk: 68, def: 26, weakCycle: ['pyro', 'cryo', 'volt', 'terra', 'astral'], castName: 'Shatter the Firmament', castSec: 2.9, castMult: 2.6, color: '#9f1239', accent: '#fde68a' },
+    { id: 'ignis_cinderwyrm', name: 'Ignis, the Spire Wyrm', biome: 'spire_throne', archetype: 'dragon', baseHp: 2450, atk: 86, def: 24, weakCycle: ['cryo', 'volt', 'terra', 'astral', 'pyro'], castName: 'Cinderfall Apocalypse', castSec: 3.1, castMult: 2.6, color: '#b91c1c', accent: '#fbbf24' },
+    { id: 'aetherius_hollow', name: 'Aetherius, Hollow Crown', biome: 'spire_throne', archetype: 'boss_king', baseHp: 2700, atk: 92, def: 26, weakCycle: ['pyro', 'cryo', 'volt', 'terra', 'astral'], castName: 'Shatter the Firmament', castSec: 2.9, castMult: 2.7, color: '#9f1239', accent: '#fde68a' },
   ],
 };
 

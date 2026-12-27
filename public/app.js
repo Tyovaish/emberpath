@@ -602,10 +602,11 @@
         const maxC = Math.min(3, (s.maxChains || 1) + wpBonus);
         const chainTag = !locked && maxC > 1 ? ` · ×${maxC}` : '';
         const doubleTag = !locked && s.timingPattern === 'double_block' ? ' · 2▮' : '';
+        const statusTag = s.inflict === 'burn' ? ' · BRN' : (s.inflict === 'freeze' ? ' · FRZ' : (s.inflict === 'paralyze' ? ' · PAR' : ''));
         const disabled = locked || !me.alive || !isMyTurn || turnsLeft > 0 || noAp;
         const metaText = locked
           ? `LV ${reqLvl}`
-          : (cost > 0 ? `${cost} AP${doubleTag}${chainTag}` : `+${gain || 1} AP${chainTag}`);
+          : `${cost} AP${statusTag}${doubleTag}`;
         return `
           <button type="button" class="skill-btn ${isWeak ? 'weak-match' : ''} ${locked ? 'locked' : ''}" data-skill="${s.id}" ${disabled ? 'disabled' : ''} title="${locked ? `Unlocks at Level ${reqLvl}` : s.desc}">
             <span class="key-cap">${s.key}</span>
@@ -630,6 +631,15 @@
     $('btn-strike').disabled = !me.alive || !isMyTurn;
     const guardBtn = $('btn-guard');
     if (guardBtn) guardBtn.disabled = !me.alive || !isMyTurn;
+  }
+
+  function getShiftedOffset(obj, prog) {
+    if (!obj || !obj.shiftAmp) return 0;
+    return Math.sin(prog * Math.PI * 2 * (obj.shiftFreq || 1) + (obj.shiftPhase || 0)) * obj.shiftAmp;
+  }
+
+  function clamp01(v) {
+    return Math.max(0.02, Math.min(0.98, v));
   }
 
   function renderTimingWidget(me, enemy) {
@@ -673,35 +683,39 @@
       sliver2El.classList.add('hidden');
       goodEl.classList.remove('resolved-hit', 'resolved-miss');
       sliverEl.classList.remove('resolved-hit', 'resolved-miss');
-      widget.style.borderColor = '#ef4444';
-      widget.style.boxShadow = '0 10px 28px rgba(0,0,0,0.72), 0 0 22px rgba(239,68,68,0.45)';
+      widget.style.borderColor = atk.isFrozen ? '#38bdf8' : '#ef4444';
+      widget.style.boxShadow = atk.isFrozen
+        ? '0 10px 28px rgba(0,0,0,0.72), 0 0 22px rgba(56,189,248,0.45)'
+        : '0 10px 28px rgba(0,0,0,0.72), 0 0 22px rgba(239,68,68,0.45)';
       const perfNow = atk.perfectsByPlayer?.[myId] || 0;
       const comboInfo = atk.totalHits > 1 ? ` · ★ ${perfNow}/${atk.totalHits}` : '';
+      const modeTag = atk.isFrozen ? ' · FROZEN' : (atk.shiftAmp > 0 ? ' · MOVING' : '');
       $('timing-skill').textContent = `🛡 ${atk.name}`;
       $('timing-prompt').textContent = me.blockState
         ? (me.blockState.quality === 'counter' ? `PERFECT!${comboInfo}` : (me.blockState.quality === 'full' ? `FULL BLOCK!${comboInfo}` : `50% BLOCK${comboInfo}`))
-        : `50% · FULL · PERFECT${comboInfo}`;
+        : `50% · FULL · PERFECT${modeTag}${comboInfo}`;
 
-      const hStart = atk.halfStart ?? 0.46;
-      const hEnd = atk.halfEnd ?? 0.90;
-      const fStart = atk.fullStart ?? 0.62;
-      const fEnd = atk.fullEnd ?? 0.82;
-      const cStart = atk.counterStart ?? 0.69;
-      const cEnd = atk.counterEnd ?? 0.75;
       const prog = Math.max(0, Math.min(1, (now - atk.startedAt) / atk.durationMs));
+      const shift = getShiftedOffset(atk, prog);
+      const hStart = clamp01((atk.halfStart ?? 0.46) + shift);
+      const hEnd = clamp01((atk.halfEnd ?? 0.90) + shift);
+      const fStart = clamp01((atk.fullStart ?? 0.62) + shift);
+      const fEnd = clamp01((atk.fullEnd ?? 0.82) + shift);
+      const cStart = clamp01((atk.counterStart ?? 0.69) + shift);
+      const cEnd = clamp01((atk.counterEnd ?? 0.75) + shift);
 
       halfEl.classList.remove('hidden');
       halfEl.style.left = `${hStart * 100}%`;
-      halfEl.style.width = `${(hEnd - hStart) * 100}%`;
+      halfEl.style.width = `${Math.max(2, (hEnd - hStart) * 100)}%`;
       goodEl.style.left = `${fStart * 100}%`;
-      goodEl.style.width = `${(fEnd - fStart) * 100}%`;
+      goodEl.style.width = `${Math.max(2, (fEnd - fStart) * 100)}%`;
       sliverEl.style.left = `${cStart * 100}%`;
-      sliverEl.style.width = `${(cEnd - cStart) * 100}%`;
+      sliverEl.style.width = `${Math.max(1.8, (cEnd - cStart) * 100)}%`;
       cur.style.left = `${prog * 100}%`;
       return;
     }
 
-    // Mode 2: Attack STOP bar (single or double_block!)
+    // Mode 2: Attack STOP bar (single or double_block, with optional moving center!)
     if (!me.actionCmd) {
       widget.classList.add('hidden');
       return;
@@ -715,16 +729,21 @@
     $('timing-prompt').textContent = cmd.prompt || `${cmd.weaponLabel || 'Weapon'} · STOP in gold!`;
 
     const prog = Math.max(0, Math.min(1, (now - cmd.startedAt) / cmd.durationMs));
+    const shift = getShiftedOffset(cmd, prog);
 
     if (cmd.pattern === 'double_block' && Array.isArray(cmd.blocks) && cmd.blocks.length >= 2) {
       const [b1, b2] = cmd.blocks;
       const applyBlock = (gEl, sEl, blk) => {
+        const gs = clamp01(blk.goodStart + shift);
+        const ge = clamp01(blk.goodEnd + shift);
+        const ps = clamp01(blk.perfectStart + shift);
+        const pe = clamp01(blk.perfectEnd + shift);
         gEl.classList.remove('hidden', 'resolved-hit', 'resolved-miss');
         sEl.classList.remove('hidden', 'resolved-hit', 'resolved-miss');
-        gEl.style.left = `${blk.goodStart * 100}%`;
-        gEl.style.width = `${Math.max(4, (blk.goodEnd - blk.goodStart) * 100)}%`;
-        sEl.style.left = `${blk.perfectStart * 100}%`;
-        sEl.style.width = `${Math.max(2, (blk.perfectEnd - blk.perfectStart) * 100)}%`;
+        gEl.style.left = `${gs * 100}%`;
+        gEl.style.width = `${Math.max(4, (ge - gs) * 100)}%`;
+        sEl.style.left = `${ps * 100}%`;
+        sEl.style.width = `${Math.max(2, (pe - ps) * 100)}%`;
         if (blk.resolved) {
           const cls = blk.grade === 'miss' ? 'resolved-miss' : 'resolved-hit';
           gEl.classList.add(cls);
@@ -748,10 +767,10 @@
     sliver2El.classList.add('hidden');
     goodEl.classList.remove('resolved-hit', 'resolved-miss');
     sliverEl.classList.remove('resolved-hit', 'resolved-miss');
-    const gStart = cmd.goodStart ?? Math.max(0.08, (cmd.sweetStart ?? 0.5) - 0.14);
-    const gEnd = cmd.goodEnd ?? Math.min(0.94, (cmd.sweetEnd ?? 0.7) + 0.14);
-    const pStart = cmd.perfectStart ?? cmd.sweetStart ?? 0.58;
-    const pEnd = cmd.perfectEnd ?? cmd.sweetEnd ?? 0.66;
+    const gStart = clamp01((cmd.goodStart ?? Math.max(0.08, (cmd.sweetStart ?? 0.5) - 0.14)) + shift);
+    const gEnd = clamp01((cmd.goodEnd ?? Math.min(0.94, (cmd.sweetEnd ?? 0.7) + 0.14)) + shift);
+    const pStart = clamp01((cmd.perfectStart ?? cmd.sweetStart ?? 0.58) + shift);
+    const pEnd = clamp01((cmd.perfectEnd ?? cmd.sweetEnd ?? 0.66) + shift);
 
     if (goodEl) {
       goodEl.style.left = `${gStart * 100}%`;
@@ -1161,7 +1180,7 @@
         triggerBlockInput();
       } else if (e.key === 'a' || e.key === 'A') {
         triggerPrimaryTimingInput();
-      } else if (['1', '2', '3', '4', '5', '6'].includes(e.key) && state?.phase === 'combat') {
+      } else if (['1', '2', '3'].includes(e.key) && state?.phase === 'combat') {
         const me = getMe();
         const cls = me && meta.classes[me.classId];
         const skill = cls?.skills[Number(e.key) - 1];

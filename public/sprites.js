@@ -759,7 +759,9 @@
     // Active status chips right under the bar
     const statusTags = [];
     if (enemy.stunned) statusTags.push({ t: 'STUN', c: '#eab308' });
-    if (enemy.burning) statusTags.push({ t: 'BURN', c: '#f97316' });
+    if (enemy.paralyzed) statusTags.push({ t: `PARA ${enemy.paralyzeTurns || ''}`.trim(), c: '#fde047' });
+    if (enemy.frozen) statusTags.push({ t: `FRZ ${enemy.freezeTurns || ''}`.trim(), c: '#7dd3fc' });
+    if (enemy.burning) statusTags.push({ t: `BURN ${enemy.burnTurns || ''}`.trim(), c: '#f97316' });
     if (enemy.vuln) statusTags.push({ t: 'VULN', c: '#38bdf8' });
     if (enemy.aura) statusTags.push({ t: enemy.aura.element.toUpperCase(), c: ELEM_COLORS[enemy.aura.element] || '#fbbf24' });
     if (statusTags.length > 0) {

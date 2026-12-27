@@ -28,6 +28,11 @@ function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
+function getShiftedOffset(obj, prog) {
+  if (!obj || !obj.shiftAmp) return 0;
+  return Math.sin(prog * Math.PI * 2 * (obj.shiftFreq || 1) + (obj.shiftPhase || 0)) * obj.shiftAmp;
+}
+
 function makeRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -499,8 +504,11 @@ class GameRoom {
       aura: null,
       vulnUntil: 0,
       burnUntil: 0,
+      burnTurns: 0,
       burnTickAt: 0,
       burnDmg: 0,
+      freezeTurns: 0,
+      paralyzeTurns: 0,
       stunUntil: 0,
       staggerUntil: 0,
       nextAttackAt: Date.now() + 2600,
@@ -683,18 +691,27 @@ class GameRoom {
   }
 
   buildEnemyAttackHit(e, now, { baseId, name, isHeavy, isAoe, targetIds, hitIndex, totalHits, mult, perfectsByPlayer }) {
-    // Varied blocking patterns — faster & tighter on higher floors and elites/bosses!
-    const patterns = [
-      { half: [0.44, 0.84], full: [0.60, 0.77], perf: [0.66, 0.71], ms: 1460 },
-      { half: [0.28, 0.68], full: [0.41, 0.56], perf: [0.46, 0.51], ms: 1320 },
-      { half: [0.52, 0.90], full: [0.67, 0.84], perf: [0.76, 0.81], ms: 1240 },
-      { half: [0.34, 0.74], full: [0.49, 0.65], perf: [0.54, 0.59], ms: 1280 },
-    ];
-    const pat = patterns[(hitIndex + e.attackCount) % patterns.length];
+    const isFrozen = (e.freezeTurns || 0) > 0;
+    // Randomized/varied base centers so players cannot memorize one spot
+    const baseCenters = [0.42, 0.56, 0.68, 0.76, 0.48, 0.62];
+    const center = baseCenters[(hitIndex * 3 + e.attackCount + Math.floor(Math.random() * 2)) % baseCenters.length];
+
+    // Harder unfrozen zones! Freezing the enemy makes attacks noticeably easier to block.
+    const halfSpread = isFrozen ? 0.25 : 0.145;
+    const fullSpread = isFrozen ? 0.125 : 0.062;
+    const perfSpread = isFrozen ? 0.044 : 0.021;
+
+    const baseMs = isFrozen ? 1820 : (isHeavy ? 1160 : 1260);
     const row = this.currentNode?.row || 0;
-    const speedScale = 1 - Math.min(0.20, row * 0.028) - (e.tier === 'boss' ? 0.06 : (e.tier === 'elite' ? 0.03 : 0));
-    const dur = Math.max(980, Math.round((hitIndex === 0 ? pat.ms + 180 : pat.ms) * speedScale));
-    const hitMult = mult / Math.max(1, totalHits * 0.78);
+    const speedScale = 1 - Math.min(0.18, row * 0.025) - (e.tier === 'boss' ? 0.06 : (e.tier === 'elite' ? 0.03 : 0));
+    const dur = Math.max(isFrozen ? 1320 : 880, Math.round((hitIndex === 0 ? baseMs + 140 : baseMs) * speedScale));
+    const hitMult = mult / Math.max(1, totalHits * 0.76);
+
+    // Moving center on heavy / elite / boss / later hits!
+    const shouldMove = !isFrozen && (isHeavy || e.tier !== 'normal' || hitIndex > 0 || Math.random() < 0.4);
+    const shiftAmp = shouldMove ? (e.tier === 'boss' ? 0.13 : (isHeavy ? 0.105 : 0.075)) : 0;
+    const shiftFreq = shouldMove ? (e.tier === 'boss' ? 1.45 : (isHeavy ? 1.15 : 0.85)) : 0;
+    const shiftPhase = Math.random() * Math.PI * 2;
 
     return {
       id: `${baseId}_h${hitIndex}`,
@@ -702,19 +719,23 @@ class GameRoom {
       name: totalHits > 1 ? `${name} (${hitIndex + 1}/${totalHits})` : name,
       isHeavy,
       isAoe,
+      isFrozen,
       targetIds,
       hitIndex,
       totalHits,
       startedAt: now,
       durationMs: dur,
-      halfStart: pat.half[0],
-      halfEnd: pat.half[1],
-      fullStart: pat.full[0],
-      fullEnd: pat.full[1],
-      counterStart: pat.perf[0],
-      counterEnd: pat.perf[1],
-      flashStart: pat.full[0],
-      flashEnd: pat.full[1],
+      halfStart: clamp(center - halfSpread, 0.08, 0.86),
+      halfEnd: clamp(center + halfSpread, 0.16, 0.94),
+      fullStart: clamp(center - fullSpread, 0.10, 0.86),
+      fullEnd: clamp(center + fullSpread, 0.16, 0.92),
+      counterStart: clamp(center - perfSpread, 0.12, 0.88),
+      counterEnd: clamp(center + perfSpread, 0.15, 0.91),
+      flashStart: clamp(center - fullSpread, 0.10, 0.86),
+      flashEnd: clamp(center + fullSpread, 0.16, 0.92),
+      shiftAmp,
+      shiftFreq,
+      shiftPhase,
       mult: hitMult,
       perfectsByPlayer: perfectsByPlayer || {},
     };
@@ -740,7 +761,8 @@ class GameRoom {
     const now = Date.now();
 
     // Burn DoT ticks at the start of enemy's turn
-    if (now < e.burnUntil && e.burnDmg > 0) {
+    if ((e.burnTurns || 0) > 0 && e.burnDmg > 0) {
+      e.burnTurns = Math.max(0, e.burnTurns - 1);
       e.hp = Math.max(0, e.hp - e.burnDmg);
       this.emitEvent({ kind: 'combat_text', target: 'enemy', text: `${e.burnDmg}`, sub: 'BURN', color: '#fb923c' });
       if (e.hp <= 0) {
@@ -749,10 +771,22 @@ class GameRoom {
       }
     }
 
-    // If stunned/broken, enemy skips its turn!
-    if (now < e.stunUntil || e.skipNextTurn) {
+    // Check Paralyze chance (65% chance to skip turn!)
+    let paralyzedSkip = false;
+    if ((e.paralyzeTurns || 0) > 0) {
+      e.paralyzeTurns = Math.max(0, e.paralyzeTurns - 1);
+      if (Math.random() < 0.65) paralyzedSkip = true;
+    }
+
+    // If stunned/broken/paralyzed, enemy skips its turn!
+    if (now < e.stunUntil || e.skipNextTurn || paralyzedSkip) {
       e.skipNextTurn = false;
-      this.emitEvent({ kind: 'callout', text: 'STUNNED!', sub: 'ENEMY SKIPPED', color: '#fde047' });
+      this.emitEvent({
+        kind: 'callout',
+        text: paralyzedSkip ? 'PARALYZED!' : 'STUNNED!',
+        sub: 'ENEMY SKIPPED',
+        color: '#fde047',
+      });
       this.turnPhase = 'pause';
       this.turnActorId = null;
       this.turnDelayUntil = now + 900;
@@ -793,6 +827,9 @@ class GameRoom {
       mult: isHeavy ? e.castMult : 1.0,
       perfectsByPlayer,
     });
+    // Consume 1 turn of Freeze after applying it to this attack
+    if ((e.freezeTurns || 0) > 0) e.freezeTurns = Math.max(0, e.freezeTurns - 1);
+
     this.emitEvent({
       kind: 'sound',
       sound: isHeavy ? 'boss_windup' : 'enemy_windup',
@@ -805,7 +842,7 @@ class GameRoom {
     return WEAPON_PROFILES[style] || WEAPON_PROFILES.runeblade;
   }
 
-  buildStopCommand({ skillId, name, element, isBasic, player, chainStep = 1, baseMaxChains = 1, timingPattern = 'single', timingTight = false }) {
+  buildStopCommand({ skillId, name, element, isBasic, player, chainStep = 1, baseMaxChains = 1, timingPattern = 'single', timingTight = false, movingCenter = false }) {
     const now = Date.now();
     const wp = this.getWeaponProfile(player);
     const timingBonusMs = player?.stats?.timingBonusMs || 0;
@@ -816,6 +853,11 @@ class GameRoom {
     const row = this.currentNode?.row || 0;
     const floorSpeed = 1 - Math.min(0.16, row * 0.022);
     const speedFactor = (1 - (chainStep - 1) * 0.12) * floorSpeed;
+
+    const shiftEnabled = Boolean(movingCenter || chainStep > 1 || (!isBasic && Math.random() < 0.25));
+    const shiftAmp = shiftEnabled ? (isDouble ? 0.065 : 0.095) : 0;
+    const shiftFreq = shiftEnabled ? (isDouble ? 1.1 : 1.0) : 0;
+    const shiftPhase = Math.random() * Math.PI * 2;
 
     if (isDouble) {
       const baseDur = timingTight ? 1620 : 1780;
@@ -856,7 +898,7 @@ class GameRoom {
         weaponColor: wp.color,
         perfectBonus: wp.perfectBonus || 0,
         manaBonus: wp.manaBonus || 0,
-        prompt: timingTight ? 'DOUBLE TIGHT! Hit BOTH gold blocks!' : 'Hit BOTH consecutive gold blocks!',
+        prompt: shiftEnabled ? 'MOVING! Hit BOTH gold blocks!' : 'Hit BOTH consecutive gold blocks!',
         startedAt: now,
         durationMs,
         blocks,
@@ -866,6 +908,9 @@ class GameRoom {
         sweetEnd: blocks[0].perfectEnd,
         perfectStart: blocks[0].perfectStart,
         perfectEnd: blocks[0].perfectEnd,
+        shiftAmp,
+        shiftFreq,
+        shiftPhase,
         hits: [],
         taps: 0,
         maxTaps: 2,
@@ -875,6 +920,7 @@ class GameRoom {
         isBasic,
         timingPattern: 'double_block',
         timingTight,
+        movingCenter: shiftEnabled,
       };
     }
 
@@ -901,9 +947,9 @@ class GameRoom {
       weaponColor: wp.color,
       perfectBonus: wp.perfectBonus || 0,
       manaBonus: wp.manaBonus || 0,
-      prompt: chainStep > 1
-        ? `CHAIN ×${chainStep}! ${wp.label} · ${wp.tag}`
-        : `${wp.label} · ${wp.tag}`,
+      prompt: shiftEnabled
+        ? `MOVING! ${wp.label}`
+        : (chainStep > 1 ? `CHAIN ×${chainStep}! ${wp.label} · ${wp.tag}` : `${wp.label} · ${wp.tag}`),
       startedAt: now,
       durationMs,
       goodStart: clamp(center - goodHalf, 0.06, 0.85),
@@ -912,6 +958,9 @@ class GameRoom {
       sweetEnd: clamp(center + sliverHalf, 0.14, 0.93),
       perfectStart: clamp(center - sliverHalf, 0.10, 0.89),
       perfectEnd: clamp(center + sliverHalf, 0.14, 0.93),
+      shiftAmp,
+      shiftFreq,
+      shiftPhase,
       hits: [],
       taps: 0,
       maxTaps: 1,
@@ -921,6 +970,7 @@ class GameRoom {
       isBasic,
       timingPattern: 'single',
       timingTight,
+      movingCenter: shiftEnabled,
     };
   }
 
@@ -983,6 +1033,7 @@ class GameRoom {
       baseMaxChains: skill.maxChains || 1,
       timingPattern: skill.timingPattern || 'single',
       timingTight: Boolean(skill.timingTight),
+      movingCenter: Boolean(skill.movingCenter),
     });
     player.anim = { kind: 'windup', ts: now, element: skill.element };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
@@ -998,6 +1049,7 @@ class GameRoom {
     const prog = typeof clientProgress === 'number' && Math.abs(clientProgress - serverProg) <= 0.14
       ? clamp(clientProgress, 0, 1)
       : serverProg;
+    const shift = getShiftedOffset(cmd, prog);
 
     if (cmd.pattern === 'double_block' && Array.isArray(cmd.blocks)) {
       const idx = cmd.blocks.findIndex((b) => !b.resolved);
@@ -1007,9 +1059,9 @@ class GameRoom {
       }
       const blk = cmd.blocks[idx];
       let grade = 'miss';
-      if (prog >= blk.perfectStart && prog <= blk.perfectEnd) {
+      if (prog >= clamp(blk.perfectStart + shift, 0.02, 0.98) && prog <= clamp(blk.perfectEnd + shift, 0.02, 0.98)) {
         grade = 'perfect';
-      } else if (prog >= blk.goodStart && prog <= blk.goodEnd) {
+      } else if (prog >= clamp(blk.goodStart + shift, 0.02, 0.98) && prog <= clamp(blk.goodEnd + shift, 0.02, 0.98)) {
         grade = 'good';
       }
       blk.resolved = true;
@@ -1039,9 +1091,9 @@ class GameRoom {
     }
 
     let grade = 'miss';
-    if (prog >= cmd.perfectStart && prog <= cmd.perfectEnd) {
+    if (prog >= clamp(cmd.perfectStart + shift, 0.02, 0.98) && prog <= clamp(cmd.perfectEnd + shift, 0.02, 0.98)) {
       grade = 'perfect';
-    } else if (prog >= cmd.goodStart && prog <= cmd.goodEnd) {
+    } else if (prog >= clamp(cmd.goodStart + shift, 0.02, 0.98) && prog <= clamp(cmd.goodEnd + shift, 0.02, 0.98)) {
       grade = 'good';
     }
     cmd.hits.push(grade);
@@ -1165,6 +1217,7 @@ class GameRoom {
           skillName: chainStep > 1 ? `Chain ×${chainStep}` : skill.name,
           grade,
           canInterrupt: (skill.type === 'interrupt' || skill.type === 'party_shield') && (!isDouble || isGood),
+          inflict: isFirstHit ? skill.inflict : null,
         });
       }
     }
@@ -1183,6 +1236,7 @@ class GameRoom {
         baseMaxChains: cmd.baseMaxChains || 1,
         timingPattern: cmd.timingPattern || 'single',
         timingTight: Boolean(cmd.timingTight),
+        movingCenter: Boolean(cmd.movingCenter),
       });
       this.emitEvent({
         kind: 'callout',
@@ -1200,7 +1254,7 @@ class GameRoom {
     this.broadcast();
   }
 
-  applyHitToEnemy(player, { element, mult, skillName, grade, canInterrupt }) {
+  applyHitToEnemy(player, { element, mult, skillName, grade, canInterrupt, inflict }) {
     const e = this.enemy;
     if (!e || e.hp <= 0) return;
 
@@ -1243,11 +1297,21 @@ class GameRoom {
       e.aura = { element, expiresAt: now + 8500 };
     }
 
-    // Pyro burn proc on perfect hit
-    if (element === 'pyro' && grade === 'perfect') {
-      e.burnUntil = now + 5000;
-      e.burnTickAt = now + 1000;
-      e.burnDmg = Math.max(8, Math.round(player.stats.atk * 0.32));
+    // Skill status inflictions (Burn, Freeze = easier to block, Paralyze)
+    if (inflict === 'burn' && grade !== 'miss') {
+      e.burnTurns = Math.max(e.burnTurns || 0, grade === 'perfect' ? 4 : 3);
+      e.burnDmg = Math.max(14, Math.round(player.stats.atk * (grade === 'perfect' ? 0.58 : 0.42)));
+      this.emitEvent({ kind: 'callout', text: 'BURNED!', sub: `${e.burnDmg}/TURN · ${e.burnTurns}T`, color: '#fb923c' });
+    } else if (inflict === 'freeze' && grade !== 'miss') {
+      e.freezeTurns = Math.max(e.freezeTurns || 0, grade === 'perfect' ? 3 : 2);
+      this.emitEvent({ kind: 'callout', text: 'FROZEN!', sub: 'EASIER TO BLOCK!', color: '#7dd3fc' });
+    } else if (inflict === 'paralyze' && grade !== 'miss') {
+      e.paralyzeTurns = Math.max(e.paralyzeTurns || 0, grade === 'perfect' ? 3 : 2);
+      if (grade === 'perfect') e.skipNextTurn = true;
+      this.emitEvent({ kind: 'callout', text: 'PARALYZED!', sub: 'MAY SKIP TURN!', color: '#fde047' });
+    } else if (element === 'pyro' && grade === 'perfect') {
+      e.burnTurns = Math.max(e.burnTurns || 0, 2);
+      e.burnDmg = Math.max(10, Math.round(player.stats.atk * 0.32));
     }
 
     // Check Interrupt / Break on enemy cast
@@ -1360,12 +1424,13 @@ class GameRoom {
       ? clamp(clientProgress, 0, 1)
       : serverProg;
 
-    const cStart = atk.counterStart ?? 0.69;
-    const cEnd = atk.counterEnd ?? 0.75;
-    const fStart = atk.fullStart ?? 0.62;
-    const fEnd = atk.fullEnd ?? 0.82;
-    const hStart = atk.halfStart ?? 0.46;
-    const hEnd = atk.halfEnd ?? 0.90;
+    const shift = getShiftedOffset(atk, prog);
+    const cStart = clamp((atk.counterStart ?? 0.69) + shift, 0.02, 0.98);
+    const cEnd = clamp((atk.counterEnd ?? 0.75) + shift, 0.02, 0.98);
+    const fStart = clamp((atk.fullStart ?? 0.62) + shift, 0.02, 0.98);
+    const fEnd = clamp((atk.fullEnd ?? 0.82) + shift, 0.02, 0.98);
+    const hStart = clamp((atk.halfStart ?? 0.46) + shift, 0.02, 0.98);
+    const hEnd = clamp((atk.halfEnd ?? 0.90) + shift, 0.02, 0.98);
 
     let quality = 'miss';
     if (prog >= cStart && prog <= cEnd) {
@@ -2041,7 +2106,9 @@ class GameRoom {
         stunned: now < en.stunUntil || Boolean(en.skipNextTurn),
         staggered: now < en.staggerUntil,
         vuln: now < en.vulnUntil,
-        burning: now < en.burnUntil,
+        burning: (en.burnTurns || 0) > 0,
+        frozen: (en.freezeTurns || 0) > 0,
+        paralyzed: (en.paralyzeTurns || 0) > 0,
         aura: en.aura && now < en.aura.expiresAt ? en.aura : null,
         attack: en.attack ? {
           ...en.attack,
@@ -2053,7 +2120,9 @@ class GameRoom {
         stunned: now < this.enemy.stunUntil || Boolean(this.enemy.skipNextTurn),
         staggered: now < this.enemy.staggerUntil,
         vuln: now < this.enemy.vulnUntil,
-        burning: now < this.enemy.burnUntil,
+        burning: (this.enemy.burnTurns || 0) > 0,
+        frozen: (this.enemy.freezeTurns || 0) > 0,
+        paralyzed: (this.enemy.paralyzeTurns || 0) > 0,
         aura: this.enemy.aura && now < this.enemy.aura.expiresAt ? this.enemy.aura : null,
         attack: this.enemy.attack ? {
           ...this.enemy.attack,
