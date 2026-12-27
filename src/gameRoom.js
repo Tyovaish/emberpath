@@ -287,7 +287,11 @@ class GameRoom {
         break;
       }
       case 'block_input': {
-        this.handleBlockInput(p, msg.clientProgress);
+        this.handleBlockInput(p, msg.clientProgress, 'block');
+        break;
+      }
+      case 'dodge_input': {
+        this.handleBlockInput(p, msg.clientProgress, 'dodge');
         break;
       }
       case 'equip_item': {
@@ -644,8 +648,13 @@ class GameRoom {
       targetIds,
       startedAt: now,
       durationMs,
+      // Standard Block zone vs Extended Dodge gold zone
       flashStart: 0.62,
-      flashEnd: 0.90,
+      flashEnd: 0.84,
+      blockStart: 0.62,
+      blockEnd: 0.84,
+      dodgeStart: 0.44,
+      dodgeEnd: 0.90,
       mult: isHeavy ? e.castMult : 1.0,
     };
     this.emitEvent({
@@ -653,6 +662,42 @@ class GameRoom {
       sound: isHeavy ? 'boss_windup' : 'enemy_windup',
     });
     this.broadcast();
+  }
+
+  buildStopCommand({ skillId, name, element, isBasic, timingBonusMs = 0, chainStep = 1, maxChains = 3 }) {
+    const now = Date.now();
+    const timingExt = timingBonusMs / 1000;
+    const speedFactor = 1 - (chainStep - 1) * 0.14;
+    const durationMs = Math.max(850, Math.round(1450 * speedFactor));
+
+    // Slightly shift sweet center on chained follow-ups so it feels lively
+    const center = chainStep === 1 ? 0.62 : (chainStep === 2 ? 0.56 : 0.68);
+    // Wide Good zone + narrow bright Perfect SLIVER inside it
+    const goodHalf = clamp(0.16 + timingExt * 0.25, 0.16, 0.24);
+    const sliverHalf = clamp(0.036 + timingExt * 0.12 - (chainStep - 1) * 0.004, 0.028, 0.06);
+
+    return {
+      id: 'cmd_' + now + '_' + Math.random().toString(36).slice(2, 5),
+      type: 'stop',
+      skillId,
+      name,
+      element,
+      prompt: chainStep > 1 ? `CHAIN ×${chainStep}! STOP in gold!` : 'Tap STOP in the gold zone!',
+      startedAt: now,
+      durationMs,
+      goodStart: clamp(center - goodHalf, 0.08, 0.85),
+      goodEnd: clamp(center + goodHalf, 0.18, 0.94),
+      sweetStart: clamp(center - sliverHalf, 0.12, 0.88),
+      sweetEnd: clamp(center + sliverHalf, 0.16, 0.92),
+      perfectStart: clamp(center - sliverHalf, 0.12, 0.88),
+      perfectEnd: clamp(center + sliverHalf, 0.16, 0.92),
+      hits: [],
+      taps: 0,
+      maxTaps: 1,
+      chainStep,
+      maxChains,
+      isBasic,
+    };
   }
 
   handleBasicAttack(player) {
@@ -664,26 +709,15 @@ class GameRoom {
     if (this.turnPhase !== 'player' || this.turnActorId !== player.id) return;
 
     const wElem = player.equipped.weapon?.element || 'pyro';
-    const timingExt = (player.stats.timingBonusMs || 0) / 1000;
-    const durationMs = 1150;
-    const halfSweet = clamp(0.11 + timingExt * 0.25, 0.11, 0.22);
-
-    player.actionCmd = {
-      id: 'cmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-      type: 'flash',
+    player.actionCmd = this.buildStopCommand({
       skillId: '__basic',
       name: 'Weapon Strike',
       element: wElem,
-      prompt: 'TAP on weapon glint!',
-      startedAt: Date.now(),
-      durationMs,
-      sweetStart: 0.72 - halfSweet,
-      sweetEnd: 0.72 + halfSweet,
-      hits: [],
-      taps: 0,
-      maxTaps: 1,
       isBasic: true,
-    };
+      timingBonusMs: player.stats.timingBonusMs || 0,
+      chainStep: 1,
+      maxChains: 3,
+    });
     player.anim = { kind: 'windup', ts: Date.now(), element: wElem };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
     this.broadcast();
@@ -705,50 +739,18 @@ class GameRoom {
       return;
     }
 
-    const timingExt = (player.stats.timingBonusMs || 0) / 1000;
-    const halfSweet = clamp(0.115 + timingExt * 0.25, 0.115, 0.22);
-
-    let cmd = {
-      id: 'cmd_' + now + '_' + Math.random().toString(36).slice(2, 5),
-      type: skill.command || 'flash',
+    // Deduct mana & apply turn-based cooldown (+1 offset since current turn is in progress)
+    player.mana = clamp(player.mana - skill.mana, 0, player.maxMana);
+    player.cooldowns[skill.id] = skill.cdTurns > 0 ? skill.cdTurns + 1 : 0;
+    player.actionCmd = this.buildStopCommand({
       skillId: skill.id,
       name: skill.name,
       element: skill.element,
-      prompt: skill.commandPrompt || 'TAP on glint!',
-      startedAt: now,
-      durationMs: 1200,
-      hits: [],
-      taps: 0,
       isBasic: false,
-    };
-
-    if (cmd.type === 'flash') {
-      cmd.durationMs = 1150;
-      cmd.sweetStart = 0.72 - halfSweet;
-      cmd.sweetEnd = 0.72 + halfSweet;
-      cmd.maxTaps = 1;
-    } else if (cmd.type === 'double_flash') {
-      cmd.durationMs = 1550;
-      cmd.windows = [
-        { start: 0.42 - halfSweet * 0.85, end: 0.42 + halfSweet * 0.85, center: 0.42, resolved: false },
-        { start: 0.80 - halfSweet * 0.85, end: 0.80 + halfSweet * 0.85, center: 0.80, resolved: false },
-      ];
-      cmd.maxTaps = 2;
-    } else if (cmd.type === 'sweet_bar') {
-      cmd.durationMs = 1350;
-      cmd.sweetStart = 0.54 - halfSweet * 0.9;
-      cmd.sweetEnd = 0.54 + halfSweet * 0.9;
-      cmd.maxTaps = 1;
-    } else if (cmd.type === 'mash') {
-      cmd.durationMs = 1650;
-      cmd.targetTaps = 7;
-      cmd.maxTaps = 16;
-    }
-
-    // Deduct mana & apply turn-based cooldown (increments on round end, +1 offset since current turn is in progress)
-    player.mana = clamp(player.mana - skill.mana, 0, player.maxMana);
-    player.cooldowns[skill.id] = skill.cdTurns > 0 ? skill.cdTurns + 1 : 0;
-    player.actionCmd = cmd;
+      timingBonusMs: player.stats.timingBonusMs || 0,
+      chainStep: 1,
+      maxChains: 3,
+    });
     player.anim = { kind: 'windup', ts: now, element: skill.element };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
     this.broadcast();
@@ -760,62 +762,14 @@ class GameRoom {
 
     const now = Date.now();
     const serverProg = clamp((now - cmd.startedAt) / cmd.durationMs, 0, 1);
-    // Blend client progress safely within ±0.10 tolerance for zero-lag Stick of Truth feel
-    const prog = typeof clientProgress === 'number' && Math.abs(clientProgress - serverProg) <= 0.12
+    const prog = typeof clientProgress === 'number' && Math.abs(clientProgress - serverProg) <= 0.14
       ? clamp(clientProgress, 0, 1)
       : serverProg;
 
-    if (cmd.type === 'mash') {
-      cmd.taps = Math.min(cmd.maxTaps, cmd.taps + 1);
-      this.emitEvent({
-        kind: 'mash_tick',
-        playerId: player.id,
-        taps: cmd.taps,
-        target: cmd.targetTaps,
-        element: cmd.element,
-      });
-      this.emitEvent({ kind: 'sound', sound: 'charge_tick', pitch: 1 + cmd.taps * 0.08, playerId: player.id });
-      this.broadcast();
-      return;
-    }
-
-    if (cmd.type === 'double_flash') {
-      const nextWin = cmd.windows.find((w) => !w.resolved);
-      if (!nextWin) return;
-      let grade = 'miss';
-      if (prog >= nextWin.start && prog <= nextWin.end) {
-        grade = 'perfect';
-      } else if (prog >= nextWin.start - 0.13 && prog <= nextWin.end + 0.13) {
-        grade = 'good';
-      }
-      nextWin.resolved = true;
-      nextWin.grade = grade;
-      cmd.hits.push(grade);
-      this.emitEvent({
-        kind: 'timing_feedback',
-        playerId: player.id,
-        grade,
-        step: cmd.hits.length,
-        element: cmd.element,
-      });
-      this.emitEvent({
-        kind: 'sound',
-        sound: grade === 'perfect' ? 'perfect' : (grade === 'good' ? 'good_hit' : 'whiff'),
-        playerId: player.id,
-      });
-      if (cmd.hits.length >= 2) {
-        this.resolveActionCommand(player);
-      } else {
-        this.broadcast();
-      }
-      return;
-    }
-
-    // flash or sweet_bar
     let grade = 'miss';
-    if (prog >= cmd.sweetStart && prog <= cmd.sweetEnd) {
+    if (prog >= cmd.perfectStart && prog <= cmd.perfectEnd) {
       grade = 'perfect';
-    } else if (prog >= cmd.sweetStart - 0.14 && prog <= cmd.sweetEnd + 0.14) {
+    } else if (prog >= cmd.goodStart && prog <= cmd.goodEnd) {
       grade = 'good';
     }
     cmd.hits.push(grade);
@@ -827,142 +781,112 @@ class GameRoom {
     player.actionCmd = null;
     if (!cmd || !this.enemy || this.phase !== 'combat') return;
 
-    let grade = 'miss';
-    let timingMult = 0.78;
-    let isPerfect = false;
+    const hit = cmd.hits[0] || 'miss';
+    const grade = hit;
+    const isPerfect = hit === 'perfect';
+    const isGood = hit === 'good';
+    const chainStep = cmd.chainStep || 1;
+    const chainBonus = 1 + (chainStep - 1) * 0.12;
 
-    if (cmd.type === 'mash') {
-      const ratio = clamp(cmd.taps / (cmd.targetTaps || 7), 0, 1.35);
-      if (ratio >= 1.0) {
-        grade = 'perfect';
-        timingMult = 1.85;
-        isPerfect = true;
-      } else if (ratio >= 0.55) {
-        grade = 'good';
-        timingMult = 1.25 + (ratio - 0.55) * 0.6;
-      } else {
-        grade = 'miss';
-        timingMult = 0.8 + ratio * 0.35;
-      }
-    } else if (cmd.type === 'double_flash') {
-      const perf = cmd.hits.filter((h) => h === 'perfect').length;
-      const good = cmd.hits.filter((h) => h === 'good').length;
-      if (perf === 2) {
-        grade = 'perfect';
-        timingMult = 1.82;
-        isPerfect = true;
-      } else if (perf >= 1 || good >= 2) {
-        grade = 'good';
-        timingMult = 1.38;
-      } else if (good === 1) {
-        grade = 'good';
-        timingMult = 1.1;
-      } else {
-        grade = 'miss';
-        timingMult = 0.78;
-      }
-    } else {
-      const hit = cmd.hits[0] || 'miss';
-      grade = hit;
-      if (hit === 'perfect') {
-        timingMult = 1.68;
-        isPerfect = true;
-      } else if (hit === 'good') {
-        timingMult = 1.22;
-      } else {
-        timingMult = 0.78;
-      }
-    }
-
+    // Small rewarding bonus for hitting the narrow Perfect sliver!
+    const timingMult = (isPerfect ? 1.45 : (isGood ? 1.2 : 0.85)) * chainBonus;
     if (isPerfect) player.perfects += 1;
 
+    // Determine skill scaling
+    const isFirstHit = chainStep === 1;
+    const hitScale = isFirstHit ? 1.0 : 0.52;
+
     if (cmd.isBasic) {
-      player.mana = clamp(player.mana + player.stats.manaPerAuto + (isPerfect ? 8 : 0), 0, player.maxMana);
+      player.mana = clamp(player.mana + (isFirstHit ? player.stats.manaPerAuto : 6) + (isPerfect ? 4 : 0), 0, player.maxMana);
       this.applyHitToEnemy(player, {
         element: cmd.element,
-        mult: 0.92 * timingMult,
-        skillName: 'Weapon Strike',
+        mult: 0.92 * hitScale * timingMult,
+        skillName: chainStep > 1 ? `Chain ×${chainStep}` : 'Weapon Strike',
         grade,
         canInterrupt: false,
-      });
-      if (this.enemy && this.enemy.hp > 0 && this.phase === 'combat') {
-        this.advanceTurn(false);
-      }
-      this.broadcast();
-      return;
-    }
-
-    const cls = CLASSES[player.classId];
-    const skill = cls.skills.find((s) => s.id === cmd.skillId);
-    if (!skill) return;
-
-    if (skill.manaGain) {
-      player.mana = clamp(player.mana + skill.manaGain + (isPerfect ? 6 : 0), 0, player.maxMana);
-    }
-
-    // Apply skill effects
-    if (skill.type === 'party_heal') {
-      const healAmt = Math.round((player.stats.atk * skill.healMult + 24) * timingMult);
-      for (const ally of this.players.values()) {
-        if (!ally.alive) continue;
-        ally.hp = clamp(ally.hp + healAmt, 0, ally.maxHp);
-      }
-      this.emitEvent({
-        kind: 'combat_text',
-        target: 'party',
-        text: `+${healAmt} HP`,
-        sub: grade === 'perfect' ? 'PERFECT MEND!' : (grade === 'good' ? 'GOOD!' : ''),
-        color: '#4ade80',
-      });
-      this.emitEvent({ kind: 'sound', sound: 'heal' });
-      this.applyHitToEnemy(player, {
-        element: skill.element,
-        mult: skill.mult * timingMult,
-        skillName: skill.name,
-        grade,
-        canInterrupt: false,
-      });
-    } else if (skill.type === 'party_shield') {
-      const shAmt = Math.round((player.stats.atk * skill.shieldMult + player.stats.def * 1.6) * timingMult);
-      for (const ally of this.players.values()) {
-        if (!ally.alive) continue;
-        ally.shield = Math.min(ally.maxHp * 0.75, ally.shield + shAmt);
-      }
-      this.emitEvent({
-        kind: 'combat_text',
-        target: 'party',
-        text: `+${shAmt} SHIELD`,
-        sub: grade === 'perfect' ? 'FORTIFIED!' : '',
-        color: '#fde047',
-      });
-      this.emitEvent({ kind: 'sound', sound: 'shield' });
-      this.applyHitToEnemy(player, {
-        element: skill.element,
-        mult: skill.mult * timingMult,
-        skillName: skill.name,
-        grade,
-        canInterrupt: true,
       });
     } else {
-      if (skill.type === 'damage_shield') {
-        const sh = Math.round((player.stats.atk * (skill.shieldMult || 0.85) + 18) * timingMult);
-        player.shield = Math.min(player.maxHp * 0.75, player.shield + sh);
-        this.emitEvent({ kind: 'combat_text', target: player.id, text: `+${sh} SHD`, color: '#7dd3fc' });
-      } else if (skill.type === 'damage_heal') {
-        const healAmt = Math.round((player.stats.atk * (skill.healMult || 0.75) + 14) * timingMult);
-        for (const ally of this.players.values()) {
-          if (!ally.alive) continue;
-          ally.hp = clamp(ally.hp + healAmt, 0, ally.maxHp);
+      const cls = CLASSES[player.classId];
+      const skill = cls.skills.find((s) => s.id === cmd.skillId);
+      if (skill) {
+        if (isFirstHit && skill.manaGain) {
+          player.mana = clamp(player.mana + skill.manaGain + (isPerfect ? 4 : 0), 0, player.maxMana);
+        } else if (!isFirstHit) {
+          player.mana = clamp(player.mana + 5 + (isPerfect ? 3 : 0), 0, player.maxMana);
         }
-        this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${healAmt} HP`, color: '#4ade80' });
+
+        if (isFirstHit && skill.type === 'party_heal') {
+          const healAmt = Math.round((player.stats.atk * skill.healMult + 24) * timingMult);
+          for (const ally of this.players.values()) {
+            if (!ally.alive) continue;
+            ally.hp = clamp(ally.hp + healAmt, 0, ally.maxHp);
+          }
+          this.emitEvent({
+            kind: 'combat_text',
+            target: 'party',
+            text: `+${healAmt} HP`,
+            sub: isPerfect ? 'PERFECT MEND!' : (isGood ? 'GOOD!' : ''),
+            color: '#4ade80',
+          });
+          this.emitEvent({ kind: 'sound', sound: 'heal' });
+        } else if (isFirstHit && skill.type === 'party_shield') {
+          const shAmt = Math.round((player.stats.atk * skill.shieldMult + player.stats.def * 1.6) * timingMult);
+          for (const ally of this.players.values()) {
+            if (!ally.alive) continue;
+            ally.shield = Math.min(ally.maxHp * 0.75, ally.shield + shAmt);
+          }
+          this.emitEvent({
+            kind: 'combat_text',
+            target: 'party',
+            text: `+${shAmt} SHIELD`,
+            sub: isPerfect ? 'FORTIFIED!' : '',
+            color: '#fde047',
+          });
+          this.emitEvent({ kind: 'sound', sound: 'shield' });
+        } else if (isFirstHit && skill.type === 'damage_shield') {
+          const sh = Math.round((player.stats.atk * (skill.shieldMult || 0.85) + 18) * timingMult);
+          player.shield = Math.min(player.maxHp * 0.75, player.shield + sh);
+          this.emitEvent({ kind: 'combat_text', target: player.id, text: `+${sh} SHD`, color: '#7dd3fc' });
+        } else if (isFirstHit && skill.type === 'damage_heal') {
+          const healAmt = Math.round((player.stats.atk * (skill.healMult || 0.75) + 14) * timingMult);
+          for (const ally of this.players.values()) {
+            if (!ally.alive) continue;
+            ally.hp = clamp(ally.hp + healAmt, 0, ally.maxHp);
+          }
+          this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${healAmt} HP`, color: '#4ade80' });
+        }
+
+        this.applyHitToEnemy(player, {
+          element: skill.element,
+          mult: skill.mult * hitScale * timingMult,
+          skillName: chainStep > 1 ? `Chain ×${chainStep}` : skill.name,
+          grade,
+          canInterrupt: skill.type === 'interrupt' || skill.type === 'party_shield',
+        });
       }
-      this.applyHitToEnemy(player, {
-        element: skill.element,
-        mult: skill.mult * timingMult,
-        skillName: skill.name,
-        grade,
-        canInterrupt: skill.type === 'interrupt',
+    }
+
+    // Chain into another attack if landed GOOD/PERFECT and enemy is still alive!
+    const canChain = (isGood || isPerfect) && chainStep < (cmd.maxChains || 3) && this.enemy && this.enemy.hp > 0 && this.phase === 'combat';
+    if (canChain) {
+      const nextStep = chainStep + 1;
+      player.actionCmd = this.buildStopCommand({
+        skillId: cmd.skillId,
+        name: `${cmd.name} ×${nextStep}`,
+        element: cmd.element,
+        isBasic: cmd.isBasic,
+        timingBonusMs: player.stats.timingBonusMs || 0,
+        chainStep: nextStep,
+        maxChains: cmd.maxChains || 3,
       });
+      this.emitEvent({
+        kind: 'callout',
+        text: `CHAIN ×${nextStep}!`,
+        sub: isPerfect ? 'PERFECT SLIVER!' : 'KEEP GOING!',
+        color: isPerfect ? '#fef08a' : '#fbbf24',
+      });
+      this.broadcast();
+      return;
     }
 
     if (this.enemy && this.enemy.hp > 0 && this.phase === 'combat') {
@@ -1097,7 +1021,7 @@ class GameRoom {
 
   // ===== STICK OF TRUTH ACTIVE BLOCK / PARRY =====
 
-  handleBlockInput(player, clientProgress) {
+  handleBlockInput(player, clientProgress, mode = 'block') {
     if (this.phase !== 'combat' || !this.enemy || !player.alive) return;
 
     // During your OWN turn (no enemy attack active), pressing Block performs GUARD (shield + mana + ends turn)
@@ -1127,33 +1051,52 @@ class GameRoom {
 
     const now = Date.now();
     const serverProg = clamp((now - atk.startedAt) / atk.durationMs, 0, 1);
-    const prog = typeof clientProgress === 'number' && Math.abs(clientProgress - serverProg) <= 0.12
+    const prog = typeof clientProgress === 'number' && Math.abs(clientProgress - serverProg) <= 0.14
       ? clamp(clientProgress, 0, 1)
       : serverProg;
 
     let quality = 'miss';
-    if (prog >= atk.flashStart && prog <= atk.flashEnd) {
-      quality = 'perfect';
-      player.blocks += 1;
-      player.mana = clamp(player.mana + 18, 0, player.maxMana);
-      player.anim = { kind: 'block_perfect', ts: now, element: 'astral' };
-      this.emitEvent({ kind: 'sound', sound: 'parry', playerId: player.id });
-    } else if (prog >= atk.flashStart - 0.16 && prog <= atk.flashEnd + 0.1) {
-      quality = 'good';
-      player.mana = clamp(player.mana + 8, 0, player.maxMana);
-      player.anim = { kind: 'block_good', ts: now, element: 'terra' };
-      this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
+    if (mode === 'dodge') {
+      const dStart = atk.dodgeStart ?? 0.44;
+      const dEnd = atk.dodgeEnd ?? 0.90;
+      if (prog >= dStart && prog <= dEnd) {
+        quality = 'dodged';
+        player.blocks += 1;
+        player.mana = clamp(player.mana + 10, 0, player.maxMana);
+        player.anim = { kind: 'block_good', ts: now, element: 'cryo' };
+        this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
+      } else {
+        quality = 'early';
+        player.anim = { kind: 'block_early', ts: now };
+        this.emitEvent({ kind: 'sound', sound: 'whiff', playerId: player.id });
+      }
     } else {
-      quality = 'early';
-      player.anim = { kind: 'block_early', ts: now };
-      this.emitEvent({ kind: 'sound', sound: 'whiff', playerId: player.id });
+      const bStart = atk.blockStart ?? atk.flashStart ?? 0.62;
+      const bEnd = atk.blockEnd ?? atk.flashEnd ?? 0.84;
+      if (prog >= bStart && prog <= bEnd) {
+        quality = 'perfect';
+        player.blocks += 1;
+        player.mana = clamp(player.mana + 16, 0, player.maxMana);
+        player.anim = { kind: 'block_perfect', ts: now, element: 'astral' };
+        this.emitEvent({ kind: 'sound', sound: 'parry', playerId: player.id });
+      } else if (prog >= bStart - 0.12 && prog <= bEnd + 0.08) {
+        quality = 'good';
+        player.mana = clamp(player.mana + 8, 0, player.maxMana);
+        player.anim = { kind: 'block_good', ts: now, element: 'terra' };
+        this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
+      } else {
+        quality = 'early';
+        player.anim = { kind: 'block_early', ts: now };
+        this.emitEvent({ kind: 'sound', sound: 'whiff', playerId: player.id });
+      }
     }
 
-    player.blockState = { attackId: atk.id, quality, ts: now };
+    player.blockState = { attackId: atk.id, quality, mode, ts: now };
     this.emitEvent({
       kind: 'block_feedback',
       playerId: player.id,
       quality,
+      mode,
     });
     this.broadcast();
   }
@@ -1174,17 +1117,27 @@ class GameRoom {
       if (p.blockState && p.blockState.attackId === atk.id) {
         blockQuality = p.blockState.quality;
       } else if (p.isBot) {
-        // AI companions block decently!
         const r = Math.random();
-        blockQuality = r < 0.35 ? 'perfect' : (r < 0.72 ? 'good' : 'none');
+        blockQuality = r < 0.3 ? 'perfect' : (r < 0.68 ? 'dodged' : 'none');
+      }
+
+      if (blockQuality === 'dodged') {
+        this.emitEvent({
+          kind: 'combat_text',
+          target: p.id,
+          text: 'DODGED!',
+          sub: 'EVADED 100%',
+          color: '#38bdf8',
+        });
+        continue;
       }
 
       let raw = e.atk * atk.mult * (atk.isAoe ? 0.72 : 1.0);
-      if (blockQuality === 'perfect') raw *= 0.25;
-      else if (blockQuality === 'good') raw *= 0.55;
+      if (blockQuality === 'perfect') raw *= 0.15;
+      else if (blockQuality === 'good') raw *= 0.35;
 
       const mit = 100 / (100 + p.stats.def * 2.4);
-      let dmg = Math.max(2, Math.round(raw * mit));
+      let dmg = Math.max(1, Math.round(raw * mit));
 
       if (p.shield > 0) {
         const absorbed = Math.min(p.shield, dmg);

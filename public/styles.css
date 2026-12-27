@@ -810,21 +810,34 @@ input[type="text"]:focus {
   border-radius: 5px;
   overflow: hidden;
 }
+.enemy-dodge-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 44%;
+  width: 46%;
+  background: rgba(251, 191, 36, 0.22);
+  border-left: 2px dashed rgba(253, 224, 71, 0.8);
+  border-right: 2px dashed rgba(253, 224, 71, 0.8);
+  z-index: 1;
+}
 .enemy-cast-zone {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 62%;
-  width: 28%;
-  background: rgba(251, 191, 36, 0.35);
-  border-left: 2px solid #fbbf24;
-  border-right: 2px solid #fbbf24;
+  width: 22%;
+  background: rgba(251, 191, 36, 0.48);
+  border-left: 2px solid #fef08a;
+  border-right: 2px solid #fef08a;
   z-index: 2;
 }
 .enemy-cast-fill {
+  position: relative;
+  z-index: 3;
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, #dc2626, #f97316);
+  background: linear-gradient(90deg, rgba(220,38,38,0.85), rgba(249,115,22,0.9));
 }
 
 .arena-wrap {
@@ -927,15 +940,104 @@ input[type="text"]:focus {
   background: linear-gradient(90deg, #f97316, #fbbf24, #fef08a);
   transition: width 0.06s linear;
 }
+.timing-good {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.55), rgba(180, 83, 9, 0.42));
+  border-left: 2px solid rgba(251, 191, 36, 0.7);
+  border-right: 2px solid rgba(251, 191, 36, 0.7);
+}
+.timing-sliver {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #fef9c3 0%, #fbbf24 55%, #fef08a 100%);
+  box-shadow: 0 0 14px rgba(254, 240, 138, 0.95);
+  border-left: 1px solid #fff;
+  border-right: 1px solid #fff;
+  z-index: 2;
+}
 .timing-cursor {
   position: absolute;
-  top: -2px;
-  bottom: -2px;
+  top: -3px;
+  bottom: -3px;
   width: 6px;
   margin-left: -3px;
   border-radius: 3px;
   background: #fff;
   box-shadow: 0 0 12px #fff, 0 0 18px #fbbf24;
+  z-index: 3;
+}
+
+/* Contextual simplified bottom dock panels */
+.dock-contextual {
+  display: flex;
+  justify-content: center;
+}
+.dock-defend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.big-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 76px;
+  border-radius: 12px;
+  border: 2px solid var(--brass-bright);
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: transform 0.08s ease, filter 0.12s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.big-action-btn:active { transform: scale(0.97); }
+.big-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.big-btn-icon { font-size: 20px; line-height: 1; }
+.big-btn-label {
+  font-family: 'Cinzel', serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.big-btn-sub {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+.stop-btn {
+  max-width: 440px;
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  border-color: #fef08a;
+  color: #1a1004;
+  box-shadow: 0 0 26px rgba(251, 191, 36, 0.45);
+}
+.defend-block-btn {
+  background: linear-gradient(180deg, #d97706 0%, #78350f 100%);
+  border-color: #fde68a;
+  color: #fffbeb;
+}
+.defend-dodge-btn {
+  background: linear-gradient(180deg, #0284c7 0%, #0c4a6e 100%);
+  border-color: #7dd3fc;
+  color: #f0f9ff;
+}
+.dock-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(184, 145, 82, 0.22);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
 }
 
 /* ===== BOTTOM COMBAT DOCK ===== */

@@ -201,9 +201,10 @@
         <div class="enemy-cast-wrap hidden" id="enemy-cast-wrap">
           <div class="enemy-cast-head">
             <span id="enemy-cast-name">Quake Fist</span>
-            <span class="parry-hint">BLOCK ON GOLD GLINT [SPACE / B]</span>
+            <span class="parry-hint">BLOCK [GOLD] · DODGE [WIDE]</span>
           </div>
           <div class="enemy-cast-track">
+            <div class="enemy-dodge-zone" id="enemy-dodge-zone"></div>
             <div class="enemy-cast-zone" id="enemy-cast-zone"></div>
             <div class="enemy-cast-fill" id="enemy-cast-fill"></div>
           </div>
@@ -217,45 +218,70 @@
           <div id="callout-text">BREAK!</div>
           <span id="callout-sub">STAGGERED +45% DMG</span>
         </div>
-        <!-- Compact stick-of-truth center/lower timing bar overlay (tap anywhere or here!) -->
+        <!-- Clean Attack STOP Timing Bar with Good zone + narrow Perfect sliver -->
         <div id="timing-widget" class="timing-widget hidden" role="button" tabindex="0">
           <div class="timing-head">
             <span class="timing-skill" id="timing-skill">Ember Slash</span>
-            <span class="timing-prompt" id="timing-prompt">TAP on glint!</span>
+            <span class="timing-prompt" id="timing-prompt">STOP in gold!</span>
           </div>
           <div class="timing-track" id="timing-track">
-            <div class="timing-sweet" id="timing-sweet"></div>
-            <div class="timing-sweet second hidden" id="timing-sweet-2"></div>
-            <div class="timing-fill hidden" id="timing-fill"></div>
+            <div class="timing-good" id="timing-good"></div>
+            <div class="timing-sliver" id="timing-sliver"></div>
             <div class="timing-cursor" id="timing-cursor"></div>
           </div>
         </div>
       </div>
 
-      <!-- Bottom AQW-style Action Dock -->
+      <!-- Simplified Contextual One-Hand Combat Dock -->
       <footer class="combat-dock">
         <div class="party-cards" id="combat-party-cards"></div>
 
-        <div class="action-bar-wrap">
-          <button id="btn-strike" class="skill-btn strike-btn" type="button" title="Basic timed weapon strike (A or Click)">
+        <!-- State 1: Choose an attack on your turn -->
+        <div id="dock-attack-select" class="action-bar-wrap">
+          <button id="btn-strike" class="skill-btn strike-btn" type="button" title="Basic timed weapon strike">
             <span class="key-cap">A</span>
             <span class="skill-icon">⚔</span>
             <span class="skill-name">Strike</span>
             <span class="skill-meta">+Mana</span>
           </button>
-
           <div id="skill-buttons" class="skill-buttons"></div>
-
-          <button id="btn-block" class="skill-btn block-btn" type="button" title="Active Parry / Block enemy attacks (B or Space on glint)">
-            <span class="key-cap">B</span>
+          <button id="btn-guard" class="skill-btn block-btn" type="button" title="Guard to gain Shield and +22 Mana">
+            <span class="key-cap">G</span>
             <span class="skill-icon">🛡</span>
-            <span class="skill-name">Block</span>
-            <span class="skill-meta">Parry</span>
+            <span class="skill-name">Guard</span>
+            <span class="skill-meta">+Shd +MP</span>
           </button>
         </div>
 
+        <!-- State 2: BIG STOP! button pops up during your attack -->
+        <div id="dock-stop-panel" class="dock-contextual hidden">
+          <button id="btn-stop" class="big-action-btn stop-btn" type="button">
+            <span class="big-btn-label" id="btn-stop-label">STOP!</span>
+            <span class="big-btn-sub" id="btn-stop-sub">Hit the bright sliver for PERFECT bonus · Chain up to ×3</span>
+          </button>
+        </div>
+
+        <!-- State 3: BIG BLOCK & DODGE buttons pop up when defending -->
+        <div id="dock-defend-panel" class="dock-defend hidden">
+          <button id="btn-block" class="big-action-btn defend-block-btn" type="button">
+            <span class="big-btn-icon">🛡</span>
+            <span class="big-btn-label">BLOCK</span>
+            <span class="big-btn-sub">Gold zone · Counter!</span>
+          </button>
+          <button id="btn-dodge" class="big-action-btn defend-dodge-btn" type="button">
+            <span class="big-btn-icon">💨</span>
+            <span class="big-btn-label">DODGE</span>
+            <span class="big-btn-sub">Wide gold zone · Evade 100%</span>
+          </button>
+        </div>
+
+        <!-- State 4: Waiting for ally turn -->
+        <div id="dock-wait-panel" class="dock-wait hidden">
+          <span id="dock-wait-text">Companion's turn...</span>
+        </div>
+
         <div class="combat-hint">
-          Tap <kbd>SPACE</kbd> or click the arena on the <strong>gold glint</strong> for <strong>PERFECT</strong> strikes &amp; blocks!
+          Pick an attack → tap <strong>STOP!</strong> on the gold sliver to chain ×3 · When attacked, choose <strong>BLOCK</strong> or <strong>DODGE</strong>!
         </div>
       </footer>
     </main>

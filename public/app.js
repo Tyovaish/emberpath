@@ -244,10 +244,20 @@
         if (renderer) renderer.addShake(11);
       } else if (evt.kind === 'block_feedback' && evt.playerId === myId && renderer) {
         const pos = renderer.resolveTargetPos(myId);
-        const label = evt.quality === 'perfect' ? 'PERFECT BLOCK!' : (evt.quality === 'good' ? 'GOOD BLOCK' : 'EARLY!');
-        const color = evt.quality === 'perfect' ? '#fbbf24' : (evt.quality === 'good' ? '#7dd3fc' : '#f87171');
-        renderer.spawnFloater(myId, label, '', color, evt.quality === 'perfect', false);
-        if (evt.quality === 'perfect') renderer.spawnBurst(pos.x + 26, pos.y - 40, 'volt', 20);
+        const label = evt.quality === 'dodged'
+          ? 'DODGED!'
+          : evt.quality === 'perfect'
+            ? 'PERFECT BLOCK!'
+            : (evt.quality === 'good' ? 'GOOD BLOCK' : 'EARLY!');
+        const color = evt.quality === 'dodged'
+          ? '#38bdf8'
+          : evt.quality === 'perfect'
+            ? '#fbbf24'
+            : (evt.quality === 'good' ? '#7dd3fc' : '#f87171');
+        renderer.spawnFloater(myId, label, '', color, evt.quality === 'perfect' || evt.quality === 'dodged', false);
+        if (evt.quality === 'perfect' || evt.quality === 'dodged') {
+          renderer.spawnBurst(pos.x + 26, pos.y - 40, evt.quality === 'dodged' ? 'cryo' : 'volt', 20);
+        }
       } else if (evt.kind === 'timing_feedback' && evt.playerId === myId && renderer) {
         const label = evt.grade === 'perfect' ? 'PERFECT!' : (evt.grade === 'good' ? 'GOOD!' : 'MISS');
         const color = evt.grade === 'perfect' ? '#fbbf24' : (evt.grade === 'good' ? '#7dd3fc' : '#a8a29e');
@@ -488,27 +498,64 @@
       $('turn-text').textContent = 'NEXT TURN...';
     }
 
+    // Contextual bottom dock switching: Attack Select | STOP! | BLOCK & DODGE | Waiting
+    const dockAttack = $('dock-attack-select');
+    const dockStop = $('dock-stop-panel');
+    const dockDefend = $('dock-defend-panel');
+    const dockWait = $('dock-wait-panel');
     const blockBtn = $('btn-block');
-    const blockMeta = blockBtn.querySelector('.skill-meta');
-    const blockName = blockBtn.querySelector('.skill-name');
+    const dodgeBtn = $('btn-dodge');
+
+    dockAttack.classList.add('hidden');
+    dockStop.classList.add('hidden');
+    dockDefend.classList.add('hidden');
+    dockWait.classList.add('hidden');
+
     if (e.attack) {
       castWrap.classList.remove('hidden');
       $('enemy-cast-name').textContent = `${e.attack.name}${e.attack.isAoe ? ' (PARTY)' : ''}`;
-      $('enemy-cast-zone').style.left = `${e.attack.flashStart * 100}%`;
-      $('enemy-cast-zone').style.width = `${(e.attack.flashEnd - e.attack.flashStart) * 100}%`;
+      const dStart = e.attack.dodgeStart ?? 0.44;
+      const dEnd = e.attack.dodgeEnd ?? 0.90;
+      const bStart = e.attack.blockStart ?? e.attack.flashStart ?? 0.62;
+      const bEnd = e.attack.blockEnd ?? e.attack.flashEnd ?? 0.84;
+      const dodgeZone = $('enemy-dodge-zone');
+      if (dodgeZone) {
+        dodgeZone.style.left = `${dStart * 100}%`;
+        dodgeZone.style.width = `${(dEnd - dStart) * 100}%`;
+      }
+      $('enemy-cast-zone').style.left = `${bStart * 100}%`;
+      $('enemy-cast-zone').style.width = `${(bEnd - bStart) * 100}%`;
       const p = Math.min(100, (e.attack.progress || 0) * 100);
       $('enemy-cast-fill').style.width = `${p}%`;
+
       const isTargeted = e.attack.targetIds.includes(myId);
-      blockBtn.classList.toggle('urgent', isTargeted && !me.blockState);
-      blockBtn.disabled = !isTargeted || Boolean(me.blockState);
-      if (blockName) blockName.textContent = 'Parry!';
-      if (blockMeta) blockMeta.textContent = 'Gold Glint';
+      const alreadyActed = Boolean(me.blockState);
+      if (isTargeted && !alreadyActed) {
+        dockDefend.classList.remove('hidden');
+        blockBtn.disabled = false;
+        dodgeBtn.disabled = false;
+      } else {
+        dockWait.classList.remove('hidden');
+        $('dock-wait-text').textContent = alreadyActed
+          ? (me.blockState.quality === 'dodged' ? 'Dodged! Waiting for strike...' : 'Braced! Waiting for strike...')
+          : 'Enemy attacking ally...';
+      }
+    } else if (me.actionCmd) {
+      castWrap.classList.add('hidden');
+      dockStop.classList.remove('hidden');
+      const step = me.actionCmd.chainStep || 1;
+      $('btn-stop-label').textContent = step > 1 ? `STOP! (×${step})` : 'STOP!';
+      $('btn-stop-sub').textContent = step > 1
+        ? 'Chain bonus active · Hit the bright sliver!'
+        : 'Hit the bright sliver for PERFECT bonus · Chain up to ×3';
+    } else if (isMyTurn) {
+      castWrap.classList.add('hidden');
+      dockAttack.classList.remove('hidden');
     } else {
       castWrap.classList.add('hidden');
-      blockBtn.classList.remove('urgent');
-      blockBtn.disabled = !isMyTurn;
-      if (blockName) blockName.textContent = 'Guard';
-      if (blockMeta) blockMeta.textContent = '+Shield +MP';
+      dockWait.classList.remove('hidden');
+      const actor = state.players.find((p) => p.id === state.turnActorId);
+      $('dock-wait-text').textContent = actor ? `${actor.name}'s turn...` : 'Preparing next turn...';
     }
 
     // Party cards (with active turn highlight!)
@@ -567,6 +614,8 @@
     }
 
     $('btn-strike').disabled = !me.alive || !isMyTurn;
+    const guardBtn = $('btn-guard');
+    if (guardBtn) guardBtn.disabled = !me.alive || !isMyTurn;
   }
 
   function renderTimingWidget(me) {
@@ -578,42 +627,30 @@
     const cmd = me.actionCmd;
     widget.classList.remove('hidden');
     $('timing-skill').textContent = `${elemMeta(cmd.element).icon} ${cmd.name}`;
-    $('timing-prompt').textContent = cmd.prompt;
+    $('timing-prompt').textContent = cmd.chainStep > 1
+      ? `CHAIN ×${cmd.chainStep} · HIT THE SLIVER!`
+      : 'STOP in gold · Sliver = PERFECT';
 
     const now = nowServer();
     const prog = Math.max(0, Math.min(1, (now - cmd.startedAt) / cmd.durationMs));
-    const s1 = $('timing-sweet');
-    const s2 = $('timing-sweet-2');
-    const fill = $('timing-fill');
+    const goodEl = $('timing-good');
+    const sliverEl = $('timing-sliver');
     const cur = $('timing-cursor');
 
-    if (cmd.type === 'mash') {
-      s1.classList.add('hidden');
-      s2.classList.add('hidden');
-      cur.classList.add('hidden');
-      fill.classList.remove('hidden');
-      const pct = Math.min(100, (cmd.taps / (cmd.targetTaps || 7)) * 100);
-      fill.style.width = `${pct}%`;
-      $('timing-prompt').textContent = `MASH SPACE / CLICK! (${cmd.taps}/${cmd.targetTaps})`;
-    } else if (cmd.type === 'double_flash' && cmd.windows) {
-      fill.classList.add('hidden');
-      cur.classList.remove('hidden');
-      s1.classList.remove('hidden');
-      s2.classList.remove('hidden');
-      s1.style.left = `${cmd.windows[0].start * 100}%`;
-      s1.style.width = `${(cmd.windows[0].end - cmd.windows[0].start) * 100}%`;
-      s2.style.left = `${cmd.windows[1].start * 100}%`;
-      s2.style.width = `${(cmd.windows[1].end - cmd.windows[1].start) * 100}%`;
-      cur.style.left = `${prog * 100}%`;
-    } else {
-      fill.classList.add('hidden');
-      s2.classList.add('hidden');
-      cur.classList.remove('hidden');
-      s1.classList.remove('hidden');
-      s1.style.left = `${cmd.sweetStart * 100}%`;
-      s1.style.width = `${(cmd.sweetEnd - cmd.sweetStart) * 100}%`;
-      cur.style.left = `${prog * 100}%`;
+    const gStart = cmd.goodStart ?? Math.max(0.08, (cmd.sweetStart ?? 0.5) - 0.14);
+    const gEnd = cmd.goodEnd ?? Math.min(0.94, (cmd.sweetEnd ?? 0.7) + 0.14);
+    const pStart = cmd.perfectStart ?? cmd.sweetStart ?? 0.58;
+    const pEnd = cmd.perfectEnd ?? cmd.sweetEnd ?? 0.66;
+
+    if (goodEl) {
+      goodEl.style.left = `${gStart * 100}%`;
+      goodEl.style.width = `${Math.max(4, (gEnd - gStart) * 100)}%`;
     }
+    if (sliverEl) {
+      sliverEl.style.left = `${pStart * 100}%`;
+      sliverEl.style.width = `${Math.max(2.5, (pEnd - pStart) * 100)}%`;
+    }
+    cur.style.left = `${prog * 100}%`;
   }
 
   function renderLootModal() {
@@ -801,6 +838,15 @@
     send({ type: 'block_input', clientProgress: p });
   }
 
+  function triggerDodgeInput() {
+    if (!state || state.phase !== 'combat') return;
+    const atk = state.enemy?.attack;
+    if (!atk) return;
+    window.AudioFX.unlock();
+    const p = Math.max(0, Math.min(1, (nowServer() - atk.startedAt) / atk.durationMs));
+    send({ type: 'dodge_input', clientProgress: p });
+  }
+
   // ===== ANIMATION LOOP =====
 
   function loop(nowPerf) {
@@ -969,10 +1015,31 @@
       e.stopPropagation();
       triggerPrimaryTimingInput();
     });
+    const guardBtn = $('btn-guard');
+    if (guardBtn) {
+      guardBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        triggerBlockInput();
+      });
+    }
+    const stopBtn = $('btn-stop');
+    if (stopBtn) {
+      stopBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        triggerPrimaryTimingInput();
+      });
+    }
     $('btn-block').addEventListener('click', (e) => {
       e.stopPropagation();
       triggerBlockInput();
     });
+    const dodgeBtn = $('btn-dodge');
+    if (dodgeBtn) {
+      dodgeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        triggerDodgeInput();
+      });
+    }
 
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
@@ -980,7 +1047,9 @@
       if (e.code === 'Space') {
         e.preventDefault();
         triggerPrimaryTimingInput();
-      } else if (e.key === 'b' || e.key === 'B' || e.key === 'Shift') {
+      } else if (e.key === 'd' || e.key === 'D' || e.key === 'Shift') {
+        triggerDodgeInput();
+      } else if (e.key === 'b' || e.key === 'B' || e.key === 'g' || e.key === 'G') {
         triggerBlockInput();
       } else if (e.key === 'a' || e.key === 'A') {
         triggerPrimaryTimingInput();
