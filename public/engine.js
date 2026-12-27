@@ -388,41 +388,46 @@ const LEVEL_UP_POOL = [
   },
 ];
 
-// 5-Element Skill Tree: spend Skill Points (SP) earned on level-up to unlock passives & skills
+// 5-Element Diamond Talent Trees: T1 Passive -> [T2A Skill | T2B Passive] -> T3 Capstone Skill
 const SKILL_TREE = {
   pyro: [
-    { id: 'pyro_1', element: 'pyro', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'smoldering_oil', name: 'Smoldering Oil', icon: '🛢', desc: 'Burn stacks up to 5× (+1 extra stack on Pyro hits).' },
-    { id: 'pyro_2', element: 'pyro', tier: 2, cost: 1, requires: 'pyro_1', kind: 'skill', replaceSlot: 0, name: 'Firestorm', icon: '🔥', desc: '2 AP · AoE ALL foes · Inflicts Burn on everyone!',
+    { id: 'pyro_1', element: 'pyro', tier: 1, branch: 'root', cost: 1, requires: null, kind: 'trait', traitId: 'smoldering_oil', name: 'Smoldering Oil', icon: '🛢', desc: 'Burn stacks up to 5× (+1 extra stack on Pyro hits).' },
+    { id: 'pyro_2a', element: 'pyro', tier: 2, branch: 'left', cost: 1, requires: 'pyro_1', kind: 'skill', replaceSlot: 0, name: 'Firestorm', icon: '🔥', desc: '2 AP · AoE ALL foes · Inflicts Burn on everyone!',
       skill: { id: 'firestorm', name: 'Firestorm', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, isAoe: true, timingPattern: 'single', mult: 1.35, type: 'damage', inflict: 'burn', burnStacks: 1, icon: '🔥', desc: '2 AP · AoE ALL foes · Inflicts Burn!' } },
-    { id: 'pyro_3', element: 'pyro', tier: 3, cost: 1, requires: 'pyro_2', kind: 'skill', replaceSlot: 0, name: 'Cinder Rupture', icon: '☄', desc: '2 AP · +55% dmg per Burn stack!',
+    { id: 'pyro_2b', element: 'pyro', tier: 2, branch: 'right', cost: 1, requires: 'pyro_1', kind: 'trait', traitId: 'pyre_detonation', name: 'Pyre Detonation', icon: '💥', desc: 'Deal +18% damage for every Burn stack on the foe.' },
+    { id: 'pyro_3', element: 'pyro', tier: 3, branch: 'cap', cost: 1, requiresAny: ['pyro_2a', 'pyro_2b'], kind: 'skill', replaceSlot: 0, name: 'Cinder Rupture', icon: '☄', desc: '2 AP · +55% dmg per Burn stack!',
       skill: { id: 'cinder_rupture', name: 'Cinder Rupture', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'single', mult: 1.5, type: 'damage', scalePerBurnStack: 0.55, icon: '☄', desc: '2 AP · +55% dmg per Burn stack!' } },
   ],
   cryo: [
-    { id: 'cryo_1', element: 'cryo', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'glacial_precision', name: 'Glacial Precision', icon: '💎', desc: 'Frozen foes take +25% dmg & give +35ms timing.' },
-    { id: 'cryo_2', element: 'cryo', tier: 2, cost: 1, requires: 'cryo_1', kind: 'skill', replaceSlot: 1, name: 'Glacial Wave', icon: '❄', desc: '2 AP · AoE ALL foes · 2-block · Freezes everyone!',
+    { id: 'cryo_1', element: 'cryo', tier: 1, branch: 'root', cost: 1, requires: null, kind: 'trait', traitId: 'glacial_precision', name: 'Glacial Precision', icon: '💎', desc: 'Frozen foes take +25% dmg & give +35ms timing.' },
+    { id: 'cryo_2a', element: 'cryo', tier: 2, branch: 'left', cost: 1, requires: 'cryo_1', kind: 'skill', replaceSlot: 1, name: 'Glacial Wave', icon: '❄', desc: '2 AP · AoE ALL foes · 2-block · Freezes everyone!',
       skill: { id: 'glacial_wave', name: 'Glacial Wave', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, isAoe: true, timingPattern: 'double_block', mult: 1.25, type: 'damage', inflict: 'freeze', icon: '❄', desc: '2 AP · AoE ALL foes · Freezes everyone!' } },
-    { id: 'cryo_3', element: 'cryo', tier: 3, cost: 1, requires: 'cryo_2', kind: 'skill', replaceSlot: 1, name: 'Cryo Shatter', icon: '🧊', desc: '2 AP · 2-block · +60% vs Frozen + Armor Break!',
+    { id: 'cryo_2b', element: 'cryo', tier: 2, branch: 'right', cost: 1, requires: 'cryo_1', kind: 'trait', traitId: 'deep_frost', name: 'Deep Frost', icon: '🌨', desc: 'Freeze lasts +1 extra turn & widens block zone.' },
+    { id: 'cryo_3', element: 'cryo', tier: 3, branch: 'cap', cost: 1, requiresAny: ['cryo_2a', 'cryo_2b'], kind: 'skill', replaceSlot: 1, name: 'Cryo Shatter', icon: '🧊', desc: '2 AP · 2-block · +60% vs Frozen + Armor Break!',
       skill: { id: 'cryo_shatter', name: 'Cryo Shatter', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.95, type: 'damage', bonusVsFrozen: 1.6, applyVuln: true, inflict: 'freeze', icon: '🧊', desc: '2 AP · +60% vs Frozen + Armor Break!' } },
   ],
   volt: [
-    { id: 'volt_1', element: 'volt', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'static_overload', name: 'Static Overload', icon: '⚡', desc: 'Paralyzed foes take +35% dmg from all attacks.' },
-    { id: 'volt_2', element: 'volt', tier: 2, cost: 1, requires: 'volt_1', kind: 'skill', replaceSlot: 1, name: 'Storm Arc', icon: '🌩', desc: '2 AP · AoE ALL foes · 2-block · Paralyzes!',
+    { id: 'volt_1', element: 'volt', tier: 1, branch: 'root', cost: 1, requires: null, kind: 'trait', traitId: 'static_overload', name: 'Static Overload', icon: '⚡', desc: 'Paralyzed foes take +35% dmg from all attacks.' },
+    { id: 'volt_2a', element: 'volt', tier: 2, branch: 'left', cost: 1, requires: 'volt_1', kind: 'skill', replaceSlot: 1, name: 'Storm Arc', icon: '🌩', desc: '2 AP · AoE ALL foes · 2-block · Paralyzes!',
       skill: { id: 'storm_arc', name: 'Storm Arc', element: 'volt', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, isAoe: true, timingPattern: 'double_block', mult: 1.3, type: 'interrupt', inflict: 'paralyze', icon: '🌩', desc: '2 AP · AoE ALL foes · Paralyzes!' } },
-    { id: 'volt_3', element: 'volt', tier: 3, cost: 1, requires: 'volt_2', kind: 'skill', replaceSlot: 2, name: 'Tempest Fury', icon: '⛈', desc: '3 AP · AoE ALL foes · Moving 2-block · Huge shock!',
+    { id: 'volt_2b', element: 'volt', tier: 2, branch: 'right', cost: 1, requires: 'volt_1', kind: 'trait', traitId: 'quick_reflexes', name: 'Quick Reflexes', icon: '⏱', desc: '+50ms timing window & +15% Counter damage.' },
+    { id: 'volt_3', element: 'volt', tier: 3, branch: 'cap', cost: 1, requiresAny: ['volt_2a', 'volt_2b'], kind: 'skill', replaceSlot: 2, name: 'Tempest Fury', icon: '⛈', desc: '3 AP · AoE ALL foes · Moving 2-block · Huge shock!',
       skill: { id: 'tempest_fury', name: 'Tempest Fury', element: 'volt', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 3, mana: 3, isAoe: true, timingPattern: 'double_block', movingCenter: true, mult: 2.0, type: 'interrupt', inflict: 'paralyze', icon: '⛈', desc: '3 AP · AoE ALL foes · Moving 2-block!' } },
   ],
   terra: [
-    { id: 'terra_1', element: 'terra', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'iron_resolve', name: 'Iron Resolve', icon: '🛡', desc: '+45 Max HP & Guard grants +30% more Shield.' },
-    { id: 'terra_2', element: 'terra', tier: 2, cost: 1, requires: 'terra_1', kind: 'skill', replaceSlot: 2, name: 'Mending Dew', icon: '✚', desc: '1 AP · Target an ally to heal big HP!',
+    { id: 'terra_1', element: 'terra', tier: 1, branch: 'root', cost: 1, requires: null, kind: 'trait', traitId: 'iron_resolve', name: 'Iron Resolve', icon: '🛡', desc: '+45 Max HP & Guard grants +30% more Shield.' },
+    { id: 'terra_2a', element: 'terra', tier: 2, branch: 'left', cost: 1, requires: 'terra_1', kind: 'skill', replaceSlot: 2, name: 'Mending Dew', icon: '✚', desc: '1 AP · Target an ally to heal big HP!',
       skill: { id: 'mending_dew', name: 'Mending Dew', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 4.1, icon: '✚', desc: '1 AP · Select an ally for big heal!' } },
-    { id: 'terra_3', element: 'terra', tier: 3, cost: 1, requires: 'terra_2', kind: 'skill', replaceSlot: 2, name: 'Aegis Sanctuary', icon: '◆', desc: '2 AP · 2-block · Party Shield + -25% dmg (2T)!',
+    { id: 'terra_2b', element: 'terra', tier: 2, branch: 'right', cost: 1, requires: 'terra_1', kind: 'trait', traitId: 'bloodforged_edge', name: 'Bloodforged Edge', icon: '🩸', desc: '+16% Attack Power & +6% Lifesteal.' },
+    { id: 'terra_3', element: 'terra', tier: 3, branch: 'cap', cost: 1, requiresAny: ['terra_2a', 'terra_2b'], kind: 'skill', replaceSlot: 2, name: 'Aegis Sanctuary', icon: '◆', desc: '2 AP · 2-block · Party Shield + -25% dmg (2T)!',
       skill: { id: 'aegis_sanctuary', name: 'Aegis Sanctuary', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 0, type: 'party_shield_buff', shieldMult: 2.8, buffTurns: 2, icon: '◆', desc: '2 AP · Party Shield + DEF buff (2T)!' } },
   ],
   astral: [
-    { id: 'astral_1', element: 'astral', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'momentum_flow', name: 'Momentum Flow', icon: '✦', desc: 'Perfect strikes have a 40% chance to refund +1 AP.' },
-    { id: 'astral_2', element: 'astral', tier: 2, cost: 1, requires: 'astral_1', kind: 'skill', replaceSlot: 1, name: 'War Hymn', icon: '📣', desc: '1 AP · Buff: Party +30% ATK & +15% Crit (3T)!',
+    { id: 'astral_1', element: 'astral', tier: 1, branch: 'root', cost: 1, requires: null, kind: 'trait', traitId: 'momentum_flow', name: 'Momentum Flow', icon: '✦', desc: 'Perfect strikes have a 40% chance to refund +1 AP.' },
+    { id: 'astral_2a', element: 'astral', tier: 2, branch: 'left', cost: 1, requires: 'astral_1', kind: 'skill', replaceSlot: 1, name: 'War Hymn', icon: '📣', desc: '1 AP · Buff: Party +30% ATK & +15% Crit (3T)!',
       skill: { id: 'war_hymn', name: 'War Hymn', element: 'astral', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'party_buff', buffKind: 'atk', buffTurns: 3, icon: '📣', desc: '1 AP · Party +30% ATK & Crit (3T)!' } },
-    { id: 'astral_3', element: 'astral', tier: 3, cost: 1, requires: 'astral_2', kind: 'skill', replaceSlot: 2, name: 'All-In Overdrive', icon: '🌠', desc: 'ALL AP · Moving 2-block · +65% dmg per AP spent!',
+    { id: 'astral_2b', element: 'astral', tier: 2, branch: 'right', cost: 1, requires: 'astral_1', kind: 'trait', traitId: 'aether_surge', name: 'Aether Surge', icon: '✨', desc: '+12% Crit Chance & +10% Elemental Damage.' },
+    { id: 'astral_3', element: 'astral', tier: 3, branch: 'cap', cost: 1, requiresAny: ['astral_2a', 'astral_2b'], kind: 'skill', replaceSlot: 2, name: 'All-In Overdrive', icon: '🌠', desc: 'ALL AP · Moving 2-block · +65% dmg per AP spent!',
       skill: { id: 'all_in_overdrive', name: 'All-In Overdrive', element: 'astral', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 1, mana: 1, spendAllAp: true, timingPattern: 'double_block', movingCenter: true, mult: 1.0, type: 'interrupt', icon: '🌠', desc: 'Spends ALL AP · +65% dmg per AP spent!' } },
   ],
 };
@@ -930,15 +935,16 @@ class GameRoom {
     const hasBlood = this.hasTrait(player, 'bloodforged_edge');
     const hasResolve = this.hasTrait(player, 'iron_resolve');
     const hasReflex = this.hasTrait(player, 'quick_reflexes');
+    const hasAether = this.hasTrait(player, 'aether_surge');
 
     const lvl = Math.max(1, player.level || 1);
     const maxHp = Math.round(cls.baseHp + (lvl - 1) * 25 + (a?.hp || 0) + sumAffix('hpBonus') + (player.bonusMaxHp || 0) + (hasResolve ? 45 : 0));
     const atkRaw = cls.baseAtk + (lvl - 1) * 4 + (w?.atk || 0) + sumAffix('atkBonus');
     const atk = Math.round(atkRaw * (1 + ((player.bonusAtkPct || 0) + (hasBlood ? 16 : 0)) / 100));
     const def = Math.round(cls.baseDef + (lvl - 1) * 2 + (a?.def || 0) + sumAffix('defBonus'));
-    const crit = clamp(cls.baseCrit + (w?.crit || 0) + sumAffix('crit') + (player.bonusCrit || 0), 5, 80);
+    const crit = clamp(cls.baseCrit + (w?.crit || 0) + sumAffix('crit') + (player.bonusCrit || 0) + (hasAether ? 12 : 0), 5, 80);
     const timingBonusMs = sumAffix('timingMs') + (player.bonusTimingMs || 0) + (hasReflex ? 50 : 0);
-    const elemPct = sumAffix('elemPct');
+    const elemPct = sumAffix('elemPct') + (hasAether ? 10 : 0);
     const haste = clamp(sumAffix('haste'), 0, 40);
     const lifesteal = clamp(sumAffix('lifesteal') + (hasBlood ? 6 : 0), 0, 30);
     const parryBonus = sumAffix('parryBonus') + (hasReflex ? 15 : 0);
@@ -1236,7 +1242,10 @@ class GameRoom {
       }
       return;
     }
-    if (found.requires && !player.unlockedNodes.includes(found.requires)) {
+    const reqOk = (!found.requires && !found.requiresAny)
+      || (found.requires && player.unlockedNodes.includes(found.requires))
+      || (Array.isArray(found.requiresAny) && found.requiresAny.some((id) => player.unlockedNodes.includes(id)));
+    if (!reqOk) {
       this.sendTo(player.id, { type: 'toast', text: 'Unlock the previous tier first!' });
       return;
     }
@@ -2369,7 +2378,8 @@ class GameRoom {
       e.burnDmg = Math.max(e.burnDmg || 0, Math.max(12, Math.round(player.stats.atk * (grade === 'perfect' ? 0.38 : 0.28))));
       this.emitEvent({ kind: 'callout', text: `BURN ×${e.burnStacks}!`, sub: `${Math.round(e.burnDmg * e.burnStacks)}/TURN · ${e.burnTurns}T`, color: '#fb923c' });
     } else if (inflict === 'freeze' && grade !== 'miss') {
-      e.freezeTurns = Math.max(e.freezeTurns || 0, grade === 'perfect' ? 3 : 2);
+      const extraFrost = this.hasTrait(player, 'deep_frost') ? 1 : 0;
+      e.freezeTurns = Math.max(e.freezeTurns || 0, (grade === 'perfect' ? 3 : 2) + extraFrost);
       this.emitEvent({ kind: 'callout', text: 'FROZEN!', sub: 'EASIER TO BLOCK!', color: '#7dd3fc' });
     } else if (inflict === 'paralyze' && grade !== 'miss') {
       e.paralyzeTurns = Math.max(e.paralyzeTurns || 0, grade === 'perfect' ? 3 : 2);
@@ -2757,10 +2767,12 @@ class GameRoom {
         p.hp = Math.min(p.maxHp, p.hp + 25);
       }
       const leveledUp = p.level > oldLevel;
+      const spGained = leveledUp ? (p.level - oldLevel) : 0;
       if (leveledUp && !p.isBot) {
-        this.levelUpChoices.set(p.id, this.generateLevelUpChoices(p));
+        p.skillPoints = (p.skillPoints || 0) + spGained;
+        this.levelUpChoices.delete(p.id);
       }
-      xpResults.set(p.id, { xpGain, leveledUp, newLevel: p.level, unlockedSkills: [] });
+      xpResults.set(p.id, { xpGain, leveledUp, newLevel: p.level, spGained, unlockedSkills: [] });
 
       // Small post-battle breather heal
       if (p.alive) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.14));

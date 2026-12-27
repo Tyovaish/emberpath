@@ -115,15 +115,16 @@ class GameRoom {
     const hasBlood = this.hasTrait(player, 'bloodforged_edge');
     const hasResolve = this.hasTrait(player, 'iron_resolve');
     const hasReflex = this.hasTrait(player, 'quick_reflexes');
+    const hasAether = this.hasTrait(player, 'aether_surge');
 
     const lvl = Math.max(1, player.level || 1);
     const maxHp = Math.round(cls.baseHp + (lvl - 1) * 25 + (a?.hp || 0) + sumAffix('hpBonus') + (player.bonusMaxHp || 0) + (hasResolve ? 45 : 0));
     const atkRaw = cls.baseAtk + (lvl - 1) * 4 + (w?.atk || 0) + sumAffix('atkBonus');
     const atk = Math.round(atkRaw * (1 + ((player.bonusAtkPct || 0) + (hasBlood ? 16 : 0)) / 100));
     const def = Math.round(cls.baseDef + (lvl - 1) * 2 + (a?.def || 0) + sumAffix('defBonus'));
-    const crit = clamp(cls.baseCrit + (w?.crit || 0) + sumAffix('crit') + (player.bonusCrit || 0), 5, 80);
+    const crit = clamp(cls.baseCrit + (w?.crit || 0) + sumAffix('crit') + (player.bonusCrit || 0) + (hasAether ? 12 : 0), 5, 80);
     const timingBonusMs = sumAffix('timingMs') + (player.bonusTimingMs || 0) + (hasReflex ? 50 : 0);
-    const elemPct = sumAffix('elemPct');
+    const elemPct = sumAffix('elemPct') + (hasAether ? 10 : 0);
     const haste = clamp(sumAffix('haste'), 0, 40);
     const lifesteal = clamp(sumAffix('lifesteal') + (hasBlood ? 6 : 0), 0, 30);
     const parryBonus = sumAffix('parryBonus') + (hasReflex ? 15 : 0);
@@ -421,7 +422,10 @@ class GameRoom {
       }
       return;
     }
-    if (found.requires && !player.unlockedNodes.includes(found.requires)) {
+    const reqOk = (!found.requires && !found.requiresAny)
+      || (found.requires && player.unlockedNodes.includes(found.requires))
+      || (Array.isArray(found.requiresAny) && found.requiresAny.some((id) => player.unlockedNodes.includes(id)));
+    if (!reqOk) {
       this.sendTo(player.id, { type: 'toast', text: 'Unlock the previous tier first!' });
       return;
     }
@@ -1554,7 +1558,8 @@ class GameRoom {
       e.burnDmg = Math.max(e.burnDmg || 0, Math.max(12, Math.round(player.stats.atk * (grade === 'perfect' ? 0.38 : 0.28))));
       this.emitEvent({ kind: 'callout', text: `BURN ×${e.burnStacks}!`, sub: `${Math.round(e.burnDmg * e.burnStacks)}/TURN · ${e.burnTurns}T`, color: '#fb923c' });
     } else if (inflict === 'freeze' && grade !== 'miss') {
-      e.freezeTurns = Math.max(e.freezeTurns || 0, grade === 'perfect' ? 3 : 2);
+      const extraFrost = this.hasTrait(player, 'deep_frost') ? 1 : 0;
+      e.freezeTurns = Math.max(e.freezeTurns || 0, (grade === 'perfect' ? 3 : 2) + extraFrost);
       this.emitEvent({ kind: 'callout', text: 'FROZEN!', sub: 'EASIER TO BLOCK!', color: '#7dd3fc' });
     } else if (inflict === 'paralyze' && grade !== 'miss') {
       e.paralyzeTurns = Math.max(e.paralyzeTurns || 0, grade === 'perfect' ? 3 : 2);
@@ -1942,10 +1947,12 @@ class GameRoom {
         p.hp = Math.min(p.maxHp, p.hp + 25);
       }
       const leveledUp = p.level > oldLevel;
+      const spGained = leveledUp ? (p.level - oldLevel) : 0;
       if (leveledUp && !p.isBot) {
-        this.levelUpChoices.set(p.id, this.generateLevelUpChoices(p));
+        p.skillPoints = (p.skillPoints || 0) + spGained;
+        this.levelUpChoices.delete(p.id);
       }
-      xpResults.set(p.id, { xpGain, leveledUp, newLevel: p.level, unlockedSkills: [] });
+      xpResults.set(p.id, { xpGain, leveledUp, newLevel: p.level, spGained, unlockedSkills: [] });
 
       // Small post-battle breather heal
       if (p.alive) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.14));

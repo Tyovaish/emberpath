@@ -855,32 +855,38 @@
     const lvlSec = $('level-up-section');
     const lvlGrid = $('level-up-grid');
     if (lvlSec && lvlGrid) {
-      if (choices.length > 0) {
+      if (drop.leveledUp && (me.skillPoints || 0) > 0) {
         lvlSec.classList.remove('hidden');
-        lvlGrid.innerHTML = choices.map((c) => {
-          const isSkill = c.kind === 'skill';
-          const slotLabel = isSkill ? `SKILL · SLOT ${(c.replaceSlot ?? 0) + 1}` : 'PASSIVE TRAIT';
-          return `
-            <button type="button" class="level-up-card" data-lvl-choice="${c.id}" data-lvl-slot="${c.replaceSlot ?? 0}">
-              <span class="level-up-badge ${isSkill ? 'skill' : ''}">${slotLabel}</span>
-              <div style="font-size:22px;line-height:1.1">${c.icon || '✦'}</div>
-              <strong style="color:${c.color || '#fef08a'}">${c.name}</strong>
-              <span>${c.desc}</span>
-            </button>
-          `;
-        }).join('');
-        lvlGrid.querySelectorAll('button[data-lvl-choice]').forEach((b) => {
-          b.addEventListener('click', () => {
-            send({
-              type: 'pick_level_up',
-              choiceId: b.dataset.lvlChoice,
-              slotIndex: Number(b.dataset.lvlSlot),
-            });
+        const sp = drop.spGained || 1;
+        lvlGrid.innerHTML = `
+          <div class="level-up-banner">
+            <div>
+              <strong>LEVEL UP → LV ${drop.newLevel}!</strong>
+              <span>Earned +${sp} Skill Point${sp > 1 ? 's' : ''} (${me.skillPoints} SP ready)</span>
+            </div>
+            <button type="button" class="btn-primary" id="btn-open-tree-from-loot">Open Talent Tree →</button>
+          </div>
+        `;
+        const openBtn = $('btn-open-tree-from-loot');
+        if (openBtn) {
+          openBtn.addEventListener('click', () => {
+            const tm = $('tree-modal');
+            if (tm) {
+              tm.classList.remove('hidden');
+              lastTreeSig = '';
+              if (typeof renderTreeDrawer === 'function') renderTreeDrawer();
+            }
           });
-        });
+        }
       } else {
         lvlSec.classList.add('hidden');
       }
+    }
+    const contBtn = $('btn-loot-continue');
+    if (contBtn) {
+      contBtn.textContent = (drop.leveledUp && (me.skillPoints || 0) > 0)
+        ? 'Spend SP in Talent Tree →'
+        : 'Return to Spire Map →';
     }
 
     if (drop.items.length === 0) {
@@ -1308,31 +1314,50 @@
       lastTreeSig = sig;
       if (spPill) spPill.textContent = `${sp} SP`;
 
+      const renderNode = (n) => {
+        if (!n) return '';
+        const isUnlocked = unlocked.has(n.id);
+        const reqMet = (!n.requires && !n.requiresAny)
+          || (n.requires && unlocked.has(n.requires))
+          || (Array.isArray(n.requiresAny) && n.requiresAny.some((id) => unlocked.has(id)));
+        const isEquipped = n.kind === 'skill' && n.skill && equippedIds.has(n.skill.id);
+        const canBuy = !isUnlocked && reqMet && sp >= (n.cost || 1);
+        const cls = isUnlocked ? 'unlocked' : (canBuy ? 'available' : 'locked');
+        const kindLabel = n.tier === 3 ? 'CAPSTONE' : (n.kind === 'skill' ? 'SKILL' : 'PASSIVE');
+        const badge = isUnlocked
+          ? (isEquipped ? 'EQUIPPED' : (n.kind === 'skill' ? 'TAP TO EQUIP' : 'ACTIVE'))
+          : (reqMet ? `${n.cost || 1} SP` : 'LOCKED');
+        return `
+          <button type="button" class="tree-node ${cls}" data-tree-node="${n.id}" data-tree-slot="${n.replaceSlot ?? 0}" ${(!isUnlocked && !canBuy) ? 'disabled' : ''}>
+            <div class="tree-node-top">
+              <span class="tree-kind-tag ${n.kind}">${kindLabel}</span>
+              <span class="tree-node-badge">${badge}</span>
+            </div>
+            <div class="tree-node-title">${n.icon || '✦'} <strong>${n.name}</strong></div>
+            <div class="tree-node-desc">${n.desc}</div>
+          </button>
+        `;
+      };
+
       const branchOrder = ['pyro', 'cryo', 'volt', 'terra', 'astral'];
       container.innerHTML = branchOrder.map((elKey) => {
         const nodes = tree[elKey] || [];
         const em = elemMeta(elKey);
+        const root = nodes.find((n) => n.branch === 'root') || nodes[0];
+        const left = nodes.find((n) => n.branch === 'left') || nodes[1];
+        const right = nodes.find((n) => n.branch === 'right');
+        const cap = nodes.find((n) => n.branch === 'cap') || nodes[nodes.length - 1];
+        const t1Lit = root && unlocked.has(root.id);
+        const t2Lit = (left && unlocked.has(left.id)) || (right && unlocked.has(right.id));
         return `
           <div class="tree-branch" style="--branch-color:${em.color}">
-            <div class="tree-branch-head" style="color:${em.color}">${em.icon} ${em.name}</div>
-            <div class="tree-nodes">
-              ${nodes.map((n) => {
-                const isUnlocked = unlocked.has(n.id);
-                const reqMet = !n.requires || unlocked.has(n.requires);
-                const isEquipped = n.kind === 'skill' && n.skill && equippedIds.has(n.skill.id);
-                const canBuy = !isUnlocked && reqMet && sp >= (n.cost || 1);
-                const cls = isUnlocked ? 'unlocked' : (canBuy ? 'available' : 'locked');
-                const badge = isUnlocked
-                  ? (isEquipped ? 'EQUIPPED' : (n.kind === 'skill' ? 'TAP TO EQUIP' : 'ACTIVE'))
-                  : (reqMet ? `${n.cost || 1} SP` : 'LOCKED');
-                return `
-                  <button type="button" class="tree-node ${cls}" data-tree-node="${n.id}" data-tree-slot="${n.replaceSlot ?? 0}" ${(!isUnlocked && !canBuy) ? 'disabled' : ''}>
-                    <span class="tree-node-badge">${badge}</span>
-                    <div class="tree-node-title">${n.icon || em.icon} <strong>${n.name}</strong></div>
-                    <div class="tree-node-desc">${n.desc}</div>
-                  </button>
-                `;
-              }).join('')}
+            <div class="tree-branch-head" style="color:${em.color}">${em.icon} ${em.name} Path</div>
+            <div class="tree-diamond">
+              <div class="tree-row single">${renderNode(root)}</div>
+              <div class="tree-connector fork ${t1Lit ? 'lit' : ''}"></div>
+              <div class="tree-row split">${renderNode(left)}${renderNode(right)}</div>
+              <div class="tree-connector merge ${t2Lit ? 'lit' : ''}"></div>
+              <div class="tree-row single">${renderNode(cap)}</div>
             </div>
           </div>
         `;
@@ -1374,7 +1399,20 @@
     $('btn-gear').addEventListener('click', toggleGearDrawer);
     $('btn-close-gear').addEventListener('click', () => $('gear-modal').classList.add('hidden'));
     $('btn-loot-gear').addEventListener('click', toggleGearDrawer);
-    $('btn-loot-continue').addEventListener('click', () => send({ type: 'return_map' }));
+    $('btn-loot-continue').addEventListener('click', () => {
+      const me = getMe();
+      const drop = state?.lootDrop;
+      if (drop?.leveledUp && (me?.skillPoints || 0) > 0) {
+        const tm = $('tree-modal');
+        if (tm && tm.classList.contains('hidden')) {
+          lastTreeSig = '';
+          tm.classList.remove('hidden');
+          renderTreeDrawer();
+          return;
+        }
+      }
+      send({ type: 'return_map' });
+    });
     $('btn-camp-skip').addEventListener('click', () => send({ type: 'return_map' }));
 
     $('btn-temper-weapon').addEventListener('click', () => send({ type: 'temper_slot', slot: 'weapon', free: false }));

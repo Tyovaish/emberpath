@@ -1918,4 +1918,121 @@ kbd {
   .tree-nodes { grid-template-columns: 1fr; }
 }
 
+/* Level-Up Banner routing to Talent Tree */
+.level-up-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+}
+.level-up-banner strong {
+  display: block;
+  font-size: 14px;
+  color: #fef08a;
+}
+.level-up-banner span {
+  font-size: 11px;
+  color: #e6d5b8;
+}
+@media (max-width: 720px) {
+  .level-up-banner {
+    flex-direction: column;
+    text-align: center;
+  }
+  .level-up-banner button { width: 100%; }
+}
+
+/* Diamond Talent Tree Nodes & Connectors */
+.tree-diamond {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+.tree-row {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+}
+.tree-row.single {
+  grid-template-columns: minmax(0, 240px);
+  justify-content: center;
+}
+.tree-row.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tree-connector {
+  position: relative;
+  width: 52%;
+  height: 16px;
+}
+.tree-connector.fork {
+  border-bottom: 2px solid rgba(255, 255, 255, 0.16);
+  border-left: 2px solid rgba(255, 255, 255, 0.16);
+  border-right: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0 0 6px 6px;
+}
+.tree-connector.fork::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 100%;
+  margin-left: -1px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.tree-connector.merge {
+  border-top: 2px solid rgba(255, 255, 255, 0.16);
+  border-left: 2px solid rgba(255, 255, 255, 0.16);
+  border-right: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px 6px 0 0;
+}
+.tree-connector.merge::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  height: 100%;
+  margin-left: -1px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.tree-connector.lit,
+.tree-connector.lit::before,
+.tree-connector.lit::after {
+  border-color: var(--branch-color);
+  background-color: var(--branch-color);
+}
+.tree-connector.lit.fork,
+.tree-connector.lit.merge {
+  background-color: transparent;
+}
+.tree-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 4px;
+}
+.tree-kind-tag {
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e7e5e4;
+}
+.tree-kind-tag.skill {
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+}
+.tree-kind-tag.trait {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
+}
+
 
