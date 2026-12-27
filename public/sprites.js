@@ -41,106 +41,149 @@
     ctx.restore();
   }
 
-  function drawWeapon(ctx, style, color, rarityColor, lengthScale = 1) {
+  // Crisp Battleheart-style pixel-art matrix renderer with auto dark outline
+  function drawPixelGrid(ctx, rows, palette, originX, originY, px, flipX = false) {
+    const h = rows.length;
+    const w = rows[0].length;
     ctx.save();
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 12;
-
-    // Hilt
-    ctx.fillStyle = '#5c4632';
-    ctx.fillRect(-3, -10, 6, 16);
-    ctx.fillStyle = rarityColor;
-    ctx.fillRect(-9, -11, 18, 4);
-
-    if (style === 'staff') {
-      ctx.fillStyle = '#4a3728';
-      ctx.fillRect(-2.5, -52 * lengthScale, 5, 62 * lengthScale);
-      ctx.beginPath();
-      ctx.arc(0, -56 * lengthScale, 8, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.strokeStyle = rarityColor;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    } else if (style === 'warhammer') {
-      ctx.fillStyle = '#4a3728';
-      ctx.fillRect(-3, -46 * lengthScale, 6, 52 * lengthScale);
-      ctx.fillStyle = '#6c6a66';
-      ctx.fillRect(-15, -54 * lengthScale, 30, 17);
-      ctx.fillStyle = color;
-      ctx.fillRect(-15, -48 * lengthScale, 30, 4);
-      ctx.strokeStyle = rarityColor;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(-15, -54 * lengthScale, 30, 17);
-    } else if (style === 'scythe') {
-      ctx.fillStyle = '#3f352d';
-      ctx.fillRect(-2.5, -52 * lengthScale, 5, 60 * lengthScale);
-      ctx.beginPath();
-      ctx.moveTo(0, -52 * lengthScale);
-      ctx.quadraticCurveTo(26, -54 * lengthScale, 32, -28 * lengthScale);
-      ctx.quadraticCurveTo(18, -42 * lengthScale, 0, -41 * lengthScale);
-      ctx.closePath();
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    } else if (style === 'halberd') {
-      ctx.fillStyle = '#4a3728';
-      ctx.fillRect(-2.5, -56 * lengthScale, 5, 64 * lengthScale);
-      ctx.beginPath();
-      ctx.moveTo(0, -68 * lengthScale);
-      ctx.lineTo(5, -48 * lengthScale);
-      ctx.lineTo(18, -42 * lengthScale);
-      ctx.lineTo(5, -33 * lengthScale);
-      ctx.lineTo(0, -46 * lengthScale);
-      ctx.lineTo(-5, -48 * lengthScale);
-      ctx.closePath();
-      ctx.fillStyle = color;
-      ctx.fill();
-    } else if (style === 'twinblades') {
-      ctx.beginPath();
-      ctx.moveTo(-4, -10);
-      ctx.lineTo(-10, -42 * lengthScale);
-      ctx.lineTo(0, -34 * lengthScale);
-      ctx.lineTo(4, -10);
-      ctx.closePath();
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(3, -8);
-      ctx.lineTo(14, -36 * lengthScale);
-      ctx.lineTo(8, -14);
-      ctx.closePath();
-      ctx.fillStyle = '#fef3c7';
-      ctx.fill();
-    } else if (style === 'greatsword') {
-      ctx.beginPath();
-      ctx.moveTo(-6, -10);
-      ctx.lineTo(-5, -54 * lengthScale);
-      ctx.lineTo(0, -68 * lengthScale);
-      ctx.lineTo(5, -54 * lengthScale);
-      ctx.lineTo(6, -10);
-      ctx.closePath();
-      ctx.fillStyle = '#e7e5e4';
-      ctx.fill();
-      ctx.fillStyle = color;
-      ctx.fillRect(-2, -55 * lengthScale, 4, 42 * lengthScale);
-    } else {
-      // runeblade default
-      ctx.beginPath();
-      ctx.moveTo(-4.5, -10);
-      ctx.lineTo(-3.5, -46 * lengthScale);
-      ctx.lineTo(0, -58 * lengthScale);
-      ctx.lineTo(3.5, -46 * lengthScale);
-      ctx.lineTo(4.5, -10);
-      ctx.closePath();
-      ctx.fillStyle = '#e5e7eb';
-      ctx.fill();
-      ctx.fillStyle = color;
-      ctx.fillRect(-1.8, -46 * lengthScale, 3.6, 34 * lengthScale);
+    ctx.imageSmoothingEnabled = false;
+    // Pass 1: thick crisp dark pixel outline for classic Battleheart pop
+    ctx.fillStyle = '#18110d';
+    for (let r = 0; r < h; r++) {
+      const row = rows[r];
+      for (let c = 0; c < w; c++) {
+        const ch = row[c];
+        if (!ch || ch === '.' || ch === ' ') continue;
+        const dc = flipX ? (w - 1 - c) : c;
+        const x = originX + dc * px;
+        const y = originY + r * px;
+        ctx.fillRect(x - 1, y - 1, px + 2, px + 2);
+      }
+    }
+    // Pass 2: crisp colored pixels
+    for (let r = 0; r < h; r++) {
+      const row = rows[r];
+      for (let c = 0; c < w; c++) {
+        const ch = row[c];
+        if (!ch || ch === '.' || ch === ' ') continue;
+        const color = palette[ch];
+        if (!color) continue;
+        const dc = flipX ? (w - 1 - c) : c;
+        ctx.fillStyle = color;
+        ctx.fillRect(originX + dc * px, originY + r * px, px + 0.35, px + 0.35);
+      }
     }
     ctx.restore();
+  }
+
+  function drawWeapon(ctx, style, color, rarityColor, lengthScale = 1) {
+    const px = 4.2 * lengthScale;
+    const p = {
+      W: '#f8fafc',
+      E: color,
+      R: rarityColor,
+      H: '#6b4a30',
+      S: '#94a3b8',
+      D: '#475569',
+    };
+    let grid;
+    if (style === 'staff') {
+      grid = [
+        '..EEE..',
+        '.EWWWE.',
+        '.EEREE.',
+        '..EEE..',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...R...',
+      ];
+      drawPixelGrid(ctx, grid, p, -3.5 * px, -11.5 * px, px);
+    } else if (style === 'warhammer') {
+      grid = [
+        'RDDDDDR',
+        'SEEEES.',
+        'RDDDDDR',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...R...',
+      ];
+      drawPixelGrid(ctx, grid, p, -3.5 * px, -9.5 * px, px);
+    } else if (style === 'scythe') {
+      grid = [
+        '.EEEEEE',
+        'EEWWWW.',
+        'E..H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...R...',
+      ];
+      drawPixelGrid(ctx, grid, p, -3 * px, -9.5 * px, px);
+    } else if (style === 'halberd') {
+      grid = [
+        '...W...',
+        '..WEW..',
+        '..WEEE.',
+        '..HEEE.',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...H...',
+        '...R...',
+      ];
+      drawPixelGrid(ctx, grid, p, -3.5 * px, -10.5 * px, px);
+    } else if (style === 'twinblades') {
+      grid = [
+        '..W.W..',
+        '.WE.EW.',
+        '.EE.EE.',
+        '.RR.RR.',
+        '..H.H..',
+      ];
+      drawPixelGrid(ctx, grid, p, -3.5 * px, -6.5 * px, px);
+    } else if (style === 'greatsword') {
+      grid = [
+        '...W...',
+        '..WEW..',
+        '.WEEEW.',
+        '.WEEEW.',
+        '.WEEEW.',
+        '.WEEEW.',
+        '.WEEEW.',
+        'RRRRRRR',
+        '...H...',
+        '...H...',
+        '...R...',
+      ];
+      drawPixelGrid(ctx, grid, p, -3.5 * px, -10.5 * px, px);
+    } else {
+      // Runeblade (classic chunky Battleheart pixel sword)
+      grid = [
+        '..W..',
+        '.WEW.',
+        '.WEW.',
+        '.WEW.',
+        '.WEW.',
+        'RRRRR',
+        '..H..',
+        '..R..',
+      ];
+      drawPixelGrid(ctx, grid, p, -2.5 * px, -8 * px, px);
+    }
   }
 
   function drawHero(ctx, player, x, y, scale, now, isSelf) {
@@ -208,120 +251,81 @@
       ctx.restore();
     }
 
-    // Flowing Cape
-    ctx.save();
-    ctx.fillStyle = aRarityColor === '#b5afa6' ? '#3b2b22' : aElemColor;
-    ctx.globalAlpha = 0.85;
-    ctx.beginPath();
-    ctx.moveTo(-10, -48 + bob);
-    ctx.quadraticCurveTo(-30 - Math.sin(t) * 6, -24, -26 - Math.sin(t + 1) * 7, 2);
-    ctx.lineTo(-4, -2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    // Battleheart-style chunky chibi pixel-art hero (tinted by equipped armor element & rarity!)
+    const heroPal = {
+      S: '#f5cfa8', // warm skin
+      s: '#d9a97c', // cheek/shade
+      E: '#1f1611', // dark expressive eye
+      W: '#ffffff', // eye glint
+      H: '#3a261c', // hair
+      C: aRarityColor === '#b5afa6' ? '#9a3412' : aElemColor, // flowing cape / plume
+      A: '#3f3832', // armor base
+      R: aRarityColor, // rarity trim / pauldrons
+      B: '#5c4028', // boots / belt
+      G: '#fbbf24', // buckle / band
+      M: '#64748b', // knight steel
+      m: '#94a3b8', // knight shine
+      T: '#1e293b', // wizard hat/robe
+      F: wElemColor, // headband / accent
+    };
 
-    // Legs / Boots
-    ctx.fillStyle = '#29221d';
-    ctx.fillRect(-10, -18 + bob * 0.3, 8, 22);
-    ctx.fillRect(3, -18 + bob * 0.3, 8, 22);
-    ctx.fillStyle = aRarityColor;
-    ctx.fillRect(-11, -2, 10, 6);
-    ctx.fillRect(2, -2, 10, 6);
-
-    // Torso / Armor (visibly colored by equipped armor rarity & element!)
-    ctx.save();
-    ctx.fillStyle = '#2f2924';
-    ctx.strokeStyle = aRarityColor;
-    ctx.lineWidth = a.rarity === 'mythic' || a.rarity === 'epic' ? 2.8 : 2;
-    ctx.beginPath();
-    ctx.roundRect(-14, -52 + bob, 28, 36, 7);
-    ctx.fill();
-    ctx.stroke();
-    // Elemental chest crest
-    ctx.fillStyle = aElemColor;
-    ctx.beginPath();
-    ctx.moveTo(0, -44 + bob);
-    ctx.lineTo(7, -34 + bob);
-    ctx.lineTo(0, -25 + bob);
-    ctx.lineTo(-7, -34 + bob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Pauldrons (class silhouette)
-    ctx.fillStyle = aRarityColor;
-    ctx.beginPath();
-    ctx.ellipse(-15, -46 + bob, 8, 7, -0.3, 0, Math.PI * 2);
-    ctx.ellipse(15, -46 + bob, 8, 7, 0.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Head
-    ctx.fillStyle = '#f2cfb3';
-    ctx.beginPath();
-    ctx.arc(0, -64 + bob, 12, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Class headgear
+    const px = 4.6;
+    let heroGrid;
     if (player.classId === 'ironwarden') {
-      ctx.fillStyle = '#44403c';
-      ctx.beginPath();
-      ctx.arc(0, -67 + bob, 13.5, Math.PI, Math.PI * 2);
-      ctx.lineTo(13, -58 + bob);
-      ctx.lineTo(4, -58 + bob);
-      ctx.lineTo(4, -65 + bob);
-      ctx.lineTo(-4, -65 + bob);
-      ctx.lineTo(-4, -58 + bob);
-      ctx.lineTo(-13, -58 + bob);
-      ctx.closePath();
-      ctx.fill();
-      // Crest plume
-      ctx.fillStyle = aElemColor;
-      ctx.beginPath();
-      ctx.moveTo(-2, -79 + bob);
-      ctx.quadraticCurveTo(0, -94 + bob, -14, -84 + bob);
-      ctx.lineTo(-4, -77 + bob);
-      ctx.closePath();
-      ctx.fill();
+      heroGrid = [
+        '.....CCC........',
+        '....CC.C........',
+        '....MMMMMM......',
+        '...MMmMMMMM.....',
+        '...MMMEEMMM.....',
+        '...MMMssMMM.....',
+        '....RRRRRR......',
+        '..RRAAGGAAAR....',
+        '.CCAAAFFAAAA....',
+        '.CCAAAAAAAAA....',
+        '.CC.AA..AA......',
+        '...BBBBBBBB.....',
+        '...RR....RR.....',
+      ];
     } else if (player.classId === 'stormweaver') {
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.moveTo(-16, -64 + bob);
-      ctx.lineTo(-4, -95 + bob);
-      ctx.lineTo(17, -64 + bob);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = aRarityColor;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      // Brim
-      ctx.beginPath();
-      ctx.ellipse(0, -66 + bob, 19, 4.5, -0.05, 0, Math.PI * 2);
-      ctx.fill();
+      heroGrid = [
+        '......TTT.......',
+        '.....TTTTT......',
+        '....TTTTTTT.....',
+        '...GGGGGGGGG....',
+        '..TTTTTTTTTTT...',
+        '....SSSSSSS.....',
+        '....SSEWSEW.....',
+        '....SSSSSSS.....',
+        '..CCRRRRRRR.....',
+        '.CCTTTFFTTTT....',
+        '.CCTTTTTTTTT....',
+        '...TTGGGGGTT....',
+        '...BB....BB.....',
+      ];
     } else {
-      // Bladecaster spiky hair + headband
-      ctx.fillStyle = '#291f1a';
-      ctx.beginPath();
-      ctx.moveTo(-14, -66 + bob);
-      ctx.lineTo(-18, -78 + bob);
-      ctx.lineTo(-6, -76 + bob);
-      ctx.lineTo(0, -86 + bob);
-      ctx.lineTo(8, -77 + bob);
-      ctx.lineTo(17, -79 + bob);
-      ctx.lineTo(12, -65 + bob);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = wElemColor;
-      ctx.fillRect(-12, -70 + bob, 24, 4);
+      // Adventurer / Bladecaster (classic Battleheart hero silhouette!)
+      heroGrid = [
+        '...HH..HH..H....',
+        '..HHHHHHHHHHH...',
+        '..FFFFFFFFFFFF..',
+        '...SSSSSSSSS....',
+        '...SSSEWSSEW....',
+        '...SSSSSSSSs....',
+        '..CCRRRRRRR.....',
+        '.CCAAAFFAAAA....',
+        '.CCAAAGGGAAA....',
+        '.CCAAAAAAAAA....',
+        '...BBBBBBBB.....',
+        '...BB....BB.....',
+        '...RR....RR.....',
+      ];
     }
+    drawPixelGrid(ctx, heroGrid, heroPal, -7.8 * px, -13 * px + bob * 0.8, px);
 
-    // Determined eyes
-    ctx.fillStyle = '#1c1917';
-    ctx.fillRect(3, -65 + bob, 3, 3.5);
-    ctx.fillRect(-4, -65 + bob, 2.5, 3.5);
-
-    // Weapon in hand
+    // Weapon in hand (pixel art!)
     ctx.save();
-    ctx.translate(18, -34 + bob);
+    ctx.translate(22, -26 + bob);
     ctx.rotate(weaponAngle);
     drawWeapon(ctx, w.style || 'runeblade', wElemColor, wRarityColor, 1.0);
     ctx.restore();
@@ -515,202 +519,148 @@
     ctx.fill();
     ctx.restore();
 
-    const bodyCol = hurtFlash ? '#fff7ed' : enemy.color;
-    const accCol = hurtFlash ? '#ffffff' : enemy.accent;
+    const bodyCol = hurtFlash ? '#fff7ed' : (enemy.frozen ? '#38bdf8' : enemy.color);
+    const accCol = hurtFlash ? '#ffffff' : (enemy.frozen ? '#e0f2fe' : enemy.accent);
+    const ep = {
+      B: bodyCol,
+      A: accCol,
+      D: hurtFlash ? '#fde68a' : '#261e1a',
+      E: '#fef08a',
+      W: '#ffffff',
+      C: hurtFlash ? '#fff' : '#fbbf24',
+      S: '#94a3b8',
+      R: '#dc2626',
+    };
 
     if (enemy.archetype === 'dragon') {
-      // Giant winged dragon silhouette
-      ctx.save();
-      ctx.fillStyle = bodyCol;
-      // Wings
-      const wingFlap = Math.sin(t * 1.4) * 14;
-      ctx.beginPath();
-      ctx.moveTo(12, -88 + bob);
-      ctx.lineTo(92, -148 + bob + wingFlap);
-      ctx.lineTo(84, -84 + bob + wingFlap * 0.5);
-      ctx.lineTo(32, -62 + bob);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = accCol;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      // Tail
-      ctx.beginPath();
-      ctx.moveTo(28, -28 + bob);
-      ctx.quadraticCurveTo(85, -18, 96, -54 + bob);
-      ctx.lineTo(86, -42 + bob);
-      ctx.quadraticCurveTo(60, -8, 28, -12 + bob);
-      ctx.closePath();
-      ctx.fill();
-      // Body
-      ctx.beginPath();
-      ctx.ellipse(8, -62 + bob, 42, 48, -0.18, 0, Math.PI * 2);
-      ctx.fill();
-      // Neck & Head
-      ctx.beginPath();
-      ctx.moveTo(-20, -82 + bob);
-      ctx.quadraticCurveTo(-48, -112 + bob, -56, -98 + bob);
-      ctx.lineTo(-78, -94 + bob);
-      ctx.lineTo(-68, -76 + bob);
-      ctx.lineTo(-30, -68 + bob);
-      ctx.closePath();
-      ctx.fill();
-      // Horns
-      ctx.fillStyle = accCol;
-      ctx.beginPath();
-      ctx.moveTo(-48, -104 + bob);
-      ctx.lineTo(-26, -134 + bob);
-      ctx.lineTo(-36, -98 + bob);
-      ctx.closePath();
-      ctx.fill();
-      // Eye
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(-52, -92 + bob, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const wingUp = Math.sin(t * 2.2) > 0;
+      const dGrid = wingUp ? [
+        '...........AAAA.....',
+        '..........AABBA.....',
+        '....AA...ABBBBA.....',
+        '...ABBA.ABBBBBA.....',
+        '..BBBBBBBBBBBBA.....',
+        '.BBEEBBBBBBBBA......',
+        '.BBBBBBBBBBBBA......',
+        '..WWBBBAAAAAA.......',
+        '....BBBAAAAABA......',
+        '....BBBAABBBBA..AA..',
+        '....BBBAAAABBB..BA..',
+        '...BB..BBBBBBBBBBA..',
+        '...BB..BBBB...BB....',
+        '..AA...AA..AA.......',
+      ] : [
+        '....AA..............',
+        '...ABBA.............',
+        '..BBBBBB.AAAAAA.....',
+        '.BBEEBBBBBBBBBA.....',
+        '.BBBBBBBBBBBBBA.....',
+        '..WWBBBAAAAAAABA....',
+        '....BBBAAAAABBBBA...',
+        '....BBBAABBBBBBBA...',
+        '....BBBAAAABBBBA.AA.',
+        '...BB..BBBBBBBBB.BA.',
+        '...BB..BBBB...BBBBA.',
+        '..AA...AA..AA..BB...',
+      ];
+      const epx = 6.2;
+      drawPixelGrid(ctx, dGrid, ep, -10 * epx, -dGrid.length * epx + 10 + bob, epx);
     } else if (enemy.archetype === 'wraith') {
-      // Floating cloaked elemental wraith
-      ctx.save();
-      ctx.fillStyle = bodyCol;
-      ctx.beginPath();
-      ctx.moveTo(0, -132 + bob);
-      ctx.quadraticCurveTo(46, -110 + bob, 38, -24 + bob);
-      ctx.lineTo(18, -6 + bob);
-      ctx.lineTo(0, -24 + bob);
-      ctx.lineTo(-18, -4 + bob);
-      ctx.lineTo(-36, -24 + bob);
-      ctx.quadraticCurveTo(-42, -108 + bob, 0, -132 + bob);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = accCol;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      // Glowing eyes & hood void
-      ctx.fillStyle = '#0c0a09';
-      ctx.beginPath();
-      ctx.ellipse(-6, -94 + bob, 16, 20, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = accCol;
-      ctx.beginPath();
-      ctx.arc(-12, -95 + bob, 4.5, 0, Math.PI * 2);
-      ctx.arc(0, -95 + bob, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const wGrid = [
+        '.....BBBBBB.....',
+        '...BBBBBBBBBB...',
+        '..BBDDDDDDDDBB..',
+        '..BBDDEEDDEEDB..',
+        '..BBDDDDDDDDBB..',
+        '...BBBBBBBBBB...',
+        '..BBAAABBAAABB..',
+        '.BBBBBBBBBBBBBB.',
+        '.BBABBBBBBBBABB.',
+        '..BBBBBBBBBBBB..',
+        '..BBBBBBBBBBBB..',
+        '..BB.BBB..B.BB..',
+        '...B..BB....B...',
+      ];
+      const epx = 6.4;
+      drawPixelGrid(ctx, wGrid, ep, -8 * epx, -wGrid.length * epx + 6 + bob, epx);
     } else if (enemy.archetype === 'beast') {
-      // Lupine cinderfang alpha
-      ctx.save();
-      ctx.fillStyle = bodyCol;
-      ctx.beginPath();
-      ctx.ellipse(8, -48 + bob * 0.6, 52, 28, -0.05, 0, Math.PI * 2);
-      ctx.fill();
-      // Legs
-      ctx.fillRect(-34, -28, 12, 34);
-      ctx.fillRect(-12, -26, 12, 32);
-      ctx.fillRect(22, -28, 13, 34);
-      ctx.fillRect(42, -26, 12, 32);
-      // Mane & Head
-      ctx.fillStyle = accCol;
-      ctx.beginPath();
-      ctx.arc(-32, -62 + bob * 0.6, 26, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = bodyCol;
-      ctx.beginPath();
-      ctx.moveTo(-42, -82 + bob * 0.6);
-      ctx.lineTo(-76, -64 + bob * 0.6);
-      ctx.lineTo(-68, -48 + bob * 0.6);
-      ctx.lineTo(-34, -50 + bob * 0.6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(-50, -68 + bob * 0.6, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const bGrid = [
+        '...AA...AA........',
+        '..ABBA.ABBA.......',
+        '..BBBBBBBBBAAA....',
+        '.BBEEBBBBBAAAA....',
+        '.BBBBBAAAABBBBBA..',
+        '.WBBBBABBBBBBBBBAA',
+        '..BBBBBBBBBBBBBBBA',
+        '...BBBBBBBBBBBB...',
+        '...BBB..BB..BBB...',
+        '...BB...BB...BB...',
+        '..AA...AA...AA....',
+      ];
+      const epx = 6.2;
+      drawPixelGrid(ctx, bGrid, ep, -9 * epx, -bGrid.length * epx + 12 + bob * 0.5, epx);
     } else if (enemy.archetype === 'golem') {
-      // Hulking runic stone sentinel
+      const gGrid = [
+        '.....AAAAAA.....',
+        '...AABBBBBBBAA..',
+        '..BBBBDDDBBBB...',
+        '..BBBEEBBEBBB...',
+        '..BBBBBBBBBBB...',
+        'AABBBBAAACBBBA..',
+        'BBBBBAAACAABBBB.',
+        'BBBBBBBBBBBBBBB.',
+        'BB.BBBBBBBBB.BB.',
+        'DD..BBBBBBB..DD.',
+        '....BBB.BBB.....',
+        '....DDD.DDD.....',
+      ];
+      const epx = 6.8;
+      drawPixelGrid(ctx, gGrid, ep, -8 * epx, -gGrid.length * epx + 12 + bob * 0.4, epx);
+    } else if (enemy.archetype === 'knight') {
+      const kGrid = [
+        '..A...AAAA...A..',
+        '..AA.BBBBBB.AA..',
+        '...BBBBBBBBBB...',
+        '...BBDDDDDDBB...',
+        '...BBDEEDEEBB...',
+        '...BBBBBBBBBB...',
+        '..AABBCCCCBBAA..',
+        '.BBBBBBBBBBBBBB.',
+        '.BB.BBBBBBBB.BB.',
+        '....BBBBBBBB....',
+        '....BBB..BBB....',
+        '....DDD..DDD....',
+      ];
+      const epx = 6.4;
+      drawPixelGrid(ctx, kGrid, ep, -8 * epx, -kGrid.length * epx + 12 + bob * 0.5, epx);
       ctx.save();
-      ctx.fillStyle = bodyCol;
-      ctx.strokeStyle = '#292524';
-      ctx.lineWidth = 3;
-      // Legs
-      ctx.fillRect(-30, -34, 22, 42);
-      ctx.fillRect(8, -34, 22, 42);
-      // Torso boulder
-      ctx.beginPath();
-      ctx.roundRect(-42, -112 + bob * 0.4, 84, 82, 16);
-      ctx.fill();
-      ctx.stroke();
-      // Rune core
-      ctx.fillStyle = accCol;
-      ctx.shadowColor = accCol;
-      ctx.shadowBlur = 16;
-      ctx.beginPath();
-      ctx.moveTo(0, -90 + bob * 0.4);
-      ctx.lineTo(14, -70 + bob * 0.4);
-      ctx.lineTo(0, -50 + bob * 0.4);
-      ctx.lineTo(-14, -70 + bob * 0.4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      // Arms
-      ctx.fillStyle = bodyCol;
-      ctx.fillRect(-62, -98 + bob * 0.6, 22, 66);
-      ctx.fillRect(40, -98 + bob * 0.6, 22, 66);
-      // Eyes
-      ctx.fillStyle = accCol;
-      ctx.fillRect(-16, -104 + bob * 0.4, 10, 5);
-      ctx.fillRect(6, -104 + bob * 0.4, 10, 5);
+      ctx.translate(-40, -56 + bob * 0.5);
+      ctx.rotate(-0.65);
+      drawWeapon(ctx, 'greatsword', accCol, '#fbbf24', 1.15);
       ctx.restore();
     } else {
-      // Armored Knight / Boss King
+      // Hollow King Boss (Battleheart crowned pixel boss!)
+      const bkGrid = [
+        '..C..C..CC..C..C..',
+        '..CCCCCCCCCCCCCC..',
+        '...BBBBBBBBBBBB...',
+        '...BBDDDDDDDDBB...',
+        '...BBDDEEDDEEDB...',
+        '...BBBBBBBBBBBB...',
+        '.CCAAAACCCCAAAACC.',
+        '.BBBBBBBBBBBBBBBB.',
+        '.BB.BBBRRRRBBB.BB.',
+        '....BBBBBBBBBB....',
+        '....BBBBBBBBBB....',
+        '....BBBB..BBBB....',
+        '....DDDD..DDDD....',
+      ];
+      const epx = 7.0;
+      drawPixelGrid(ctx, bkGrid, ep, -9 * epx, -bkGrid.length * epx + 12 + bob * 0.5, epx);
       ctx.save();
-      ctx.fillStyle = '#2c1d1b';
-      // Cape
-      ctx.beginPath();
-      ctx.moveTo(8, -116 + bob * 0.5);
-      ctx.lineTo(54, -4);
-      ctx.lineTo(-22, -4);
-      ctx.closePath();
-      ctx.fill();
-      // Armor body
-      ctx.fillStyle = bodyCol;
-      ctx.strokeStyle = accCol;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(-28, -104 + bob * 0.5, 56, 72, 10);
-      ctx.fill();
-      ctx.stroke();
-      // Legs
-      ctx.fillStyle = '#27272a';
-      ctx.fillRect(-20, -34, 16, 42);
-      ctx.fillRect(6, -34, 16, 42);
-      // Helm + Crown
-      ctx.fillStyle = '#1c1917';
-      ctx.beginPath();
-      ctx.arc(0, -118 + bob * 0.5, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = accCol;
-      ctx.beginPath();
-      ctx.moveTo(-20, -126 + bob * 0.5);
-      ctx.lineTo(-14, -148 + bob * 0.5);
-      ctx.lineTo(-4, -132 + bob * 0.5);
-      ctx.lineTo(0, -156 + bob * 0.5);
-      ctx.lineTo(6, -132 + bob * 0.5);
-      ctx.lineTo(16, -148 + bob * 0.5);
-      ctx.lineTo(20, -126 + bob * 0.5);
-      ctx.closePath();
-      ctx.fill();
-      // Glowing eyes
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(-10, -120 + bob * 0.5, 7, 4);
-      ctx.fillRect(2, -120 + bob * 0.5, 7, 4);
-      // Giant greatsword
-      ctx.save();
-      ctx.translate(-34, -76 + bob * 0.5);
+      ctx.translate(-52, -62 + bob * 0.5);
       ctx.rotate(-0.65);
-      drawWeapon(ctx, 'greatsword', accCol, '#fbbf24', 1.45);
-      ctx.restore();
+      drawWeapon(ctx, 'greatsword', accCol, '#fbbf24', 1.35);
       ctx.restore();
     }
 
