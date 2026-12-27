@@ -1153,14 +1153,17 @@
     renderer = new window.BattleRenderer($('battle-canvas'));
     requestAnimationFrame(loop);
 
-    // Class cards
-    $('class-grid').querySelectorAll('.class-card').forEach((card) => {
-      card.addEventListener('click', () => {
-        $('class-grid').querySelectorAll('.class-card').forEach((c) => c.classList.remove('active'));
-        card.classList.add('active');
-        selectedClass = card.dataset.class;
+    // Class cards (optional — removed in classless Adventurer mode)
+    const classGrid = $('class-grid');
+    if (classGrid) {
+      classGrid.querySelectorAll('.class-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          classGrid.querySelectorAll('.class-card').forEach((c) => c.classList.remove('active'));
+          card.classList.add('active');
+          selectedClass = card.dataset.class;
+        });
       });
-    });
+    }
 
     // Companion stepper
     $('companion-stepper').querySelectorAll('button').forEach((btn) => {
