@@ -179,12 +179,22 @@
       ? `<div class="weapon-bar-tag" style="color:${wp.color}">⏱ ${wp.tag}: ${wp.reqLabel}</div>`
       : '';
 
+    const spriteUrl = window.ItemSprites ? window.ItemSprites.renderDataURL(item, 56) : '';
+    const spriteHtml = spriteUrl
+      ? `<div class="item-sprite-box" style="border-color:${rc}77; background:radial-gradient(circle at 50% 45%, ${em.color}2e 0%, rgba(12,9,7,0.92) 78%);">
+           <img class="item-sprite-img" src="${spriteUrl}" alt="${item.baseName || item.slot}" width="48" height="48" />
+         </div>`
+      : '';
+
     return `
       <div class="item-card" style="border-color:${rc}88; background:linear-gradient(180deg, ${rc}16 0%, rgba(28,23,19,0.96) 100%);">
         <div class="item-card-head">
-          <div>
-            <div class="item-name" style="color:${rc}">${item.name}${temperTag}</div>
-            <div class="item-sub">${item.rarity} ${item.slot} · <span style="color:${em.color}">${em.icon} ${em.name}</span></div>
+          <div class="item-head-main">
+            ${spriteHtml}
+            <div class="item-head-text">
+              <div class="item-name" style="color:${rc}">${item.name}${temperTag}</div>
+              <div class="item-sub">${item.rarity} ${item.slot} · <span style="color:${em.color}">${em.icon} ${em.name}</span></div>
+            </div>
           </div>
           <div class="item-power">${item.power} PWR</div>
         </div>
@@ -244,8 +254,16 @@
           renderer.addShake(evt.brokeCast ? 14 : (evt.isCrit ? 8 : 4));
         }
       } else if (evt.kind === 'vfx' && renderer) {
-        const pos = renderer.resolveTargetPos(evt.target);
-        renderer.spawnBurst(pos.x, pos.y - 65, evt.element, evt.intensity === 'high' ? 26 : 13);
+        if (typeof renderer.spawnCombatVFX === 'function') {
+          renderer.spawnCombatVFX(evt);
+        } else {
+          const pos = renderer.resolveTargetPos(evt.target);
+          renderer.spawnBurst(pos.x, pos.y - 65, evt.element, evt.intensity === 'high' ? 26 : 13);
+        }
+      } else if (evt.kind === 'loot_pop' && renderer && (!evt.playerId || evt.playerId === myId)) {
+        if (typeof renderer.spawnLootPop === 'function') {
+          renderer.spawnLootPop(evt);
+        }
       } else if (evt.kind === 'callout') {
         showCallout(evt.text, evt.sub, evt.color);
         if (renderer) renderer.addShake(11);

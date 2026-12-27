@@ -111,6 +111,10 @@ function computePower(item) {
   return Math.round(((item.hp || 0) * 0.42 + (item.def || 0) * 2.4 + affixScore) * temperMult);
 }
 
+function rollVisualSeed() {
+  return parseInt(crypto.randomBytes(2).toString('hex'), 16);
+}
+
 function generateLoot({ tier = 1, slot = null, minRarity = 'common', bonusLuck = 0, forcedElement = null, forcedStyle = null } = {}) {
   const chosenSlot = slot || (Math.random() < 0.52 ? 'weapon' : 'armor');
   const rarityId = rollRarity(minRarity, bonusLuck + tier * 1.0);
@@ -119,8 +123,10 @@ function generateLoot({ tier = 1, slot = null, minRarity = 'common', bonusLuck =
   const levelScale = 1 + (tier - 1) * 0.22;
 
   const prefix = pick(ELEMENT_PREFIXES[element]);
-  const suffix = rarityId === 'common' ? '' : ` ${pick(SUFFIXES)}`;
+  const suffixRaw = rarityId === 'common' ? '' : pick(SUFFIXES);
+  const suffix = suffixRaw ? ` ${suffixRaw}` : '';
   const affixes = rollAffixes(rarity.affixes, rarity.mult, tier - 1);
+  const visualSeed = rollVisualSeed();
 
   if (chosenSlot === 'weapon') {
     const base = forcedStyle
@@ -131,6 +137,9 @@ function generateLoot({ tier = 1, slot = null, minRarity = 'common', bonusLuck =
     const item = {
       id: 'itm_' + crypto.randomBytes(4).toString('hex'),
       name: `${prefix} ${base.name}${suffix}`,
+      prefix,
+      suffix: suffixRaw,
+      visualSeed,
       slot: 'weapon',
       style: base.style,
       baseName: base.name,
@@ -157,6 +166,9 @@ function generateLoot({ tier = 1, slot = null, minRarity = 'common', bonusLuck =
   const item = {
     id: 'itm_' + crypto.randomBytes(4).toString('hex'),
     name: `${prefix} ${base.name}${suffix}`,
+    prefix,
+    suffix: suffixRaw,
+    visualSeed,
     slot: 'armor',
     style: base.style,
     baseName: base.name,
@@ -185,6 +197,8 @@ function generateStarterLoadout(classDef) {
     forcedStyle: classDef.starterWeaponStyle,
   });
   weapon.rarity = 'common';
+  weapon.prefix = "Initiate's";
+  weapon.suffix = '';
   weapon.name = `Initiate's ${weapon.baseName}`;
   weapon.affixes = weapon.affixes.slice(0, 1);
   weapon.atk = Math.max(12, Math.round(weapon.atk * 0.85));
@@ -198,6 +212,8 @@ function generateStarterLoadout(classDef) {
     forcedStyle: classDef.starterArmorStyle,
   });
   armor.rarity = 'common';
+  armor.prefix = "Initiate's";
+  armor.suffix = '';
   armor.name = `Initiate's ${armor.baseName}`;
   armor.affixes = armor.affixes.slice(0, 1);
   armor.hp = Math.max(40, Math.round(armor.hp * 0.85));
@@ -223,10 +239,14 @@ function reforgeItem(item) {
   const rarity = RARITIES[item.rarity] || RARITIES.common;
   const newElem = pick(ELEMENT_LIST);
   const prefix = pick(ELEMENT_PREFIXES[newElem]);
-  const suffix = item.rarity === 'common' ? '' : ` ${pick(SUFFIXES)}`;
+  const suffixRaw = item.rarity === 'common' ? '' : pick(SUFFIXES);
+  const suffix = suffixRaw ? ` ${suffixRaw}` : '';
   const next = {
     ...item,
     element: newElem,
+    prefix,
+    suffix: suffixRaw,
+    visualSeed: rollVisualSeed(),
     name: `${prefix} ${item.baseName}${suffix}`,
     affixes: rollAffixes(rarity.affixes, rarity.mult, Math.max(0, (item.tier || 1) - 1)),
   };

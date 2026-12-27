@@ -1144,6 +1144,35 @@ class GameRoom {
     };
   }
 
+  resolveAttackMotion(player, skill = null) {
+    const wStyle = player?.equipped?.weapon?.style;
+    if (!wStyle) return 'punch';
+    if (skill) {
+      if (['party_buff', 'party_shield_buff', 'party_heal', 'single_heal'].includes(skill.type) || (skill.mult || 0) <= 0) {
+        return 'support';
+      }
+      if (skill.id === 'cinder_rupture' || skill.id === 'all_in_overdrive') {
+        return 'punch';
+      }
+      if (skill.id === 'searing_crush' && wStyle !== 'warhammer') {
+        return 'punch';
+      }
+      if (wStyle === 'staff') {
+        return 'cast';
+      }
+    }
+    const byWeapon = {
+      runeblade: 'slash',
+      greatsword: 'heavy_cleave',
+      scythe: 'heavy_cleave',
+      twinblades: 'flurry',
+      halberd: 'thrust',
+      warhammer: 'slam',
+      staff: 'cast',
+    };
+    return byWeapon[wStyle] || 'slash';
+  }
+
   handleBasicAttack(player) {
     if (this.phase !== 'combat' || !this.enemy || !player.alive) return;
     if (player.actionCmd) {
@@ -1153,6 +1182,8 @@ class GameRoom {
     if (this.turnPhase !== 'player' || this.turnActorId !== player.id) return;
 
     const wElem = player.equipped.weapon?.element || 'pyro';
+    const wStyle = player.equipped.weapon?.style || 'runeblade';
+    const motion = this.resolveAttackMotion(player, null);
     player.actionCmd = this.buildStopCommand({
       skillId: '__basic',
       name: 'Weapon Strike',
@@ -1162,7 +1193,8 @@ class GameRoom {
       chainStep: 1,
       baseMaxChains: 1,
     });
-    player.anim = { kind: 'windup', ts: Date.now(), element: wElem };
+    player.actionCmd.motion = motion;
+    player.anim = { kind: 'windup', motion, weaponStyle: wStyle, ts: Date.now(), element: wElem };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
     this.broadcast();
   }
@@ -1193,6 +1225,8 @@ class GameRoom {
     // Deduct AP & apply turn-based cooldown (+1 offset since current turn is in progress)
     player.mana = isAllAp ? 0 : clamp(player.mana - cost, 0, player.maxMana);
     player.cooldowns[skill.id] = skill.cdTurns > 0 ? skill.cdTurns + 1 : 0;
+    const motion = this.resolveAttackMotion(player, skill);
+    const wStyle = player.equipped.weapon?.style || 'runeblade';
     player.actionCmd = this.buildStopCommand({
       skillId: skill.id,
       name: isAllAp ? `${skill.name} (${cost} AP)` : skill.name,
@@ -1206,8 +1240,9 @@ class GameRoom {
       movingCenter: Boolean(skill.movingCenter),
     });
     player.actionCmd.apSpent = cost;
+    player.actionCmd.motion = motion;
     if (targetAllyId) player.actionCmd.targetAllyId = targetAllyId;
-    player.anim = { kind: 'windup', ts: now, element: skill.element };
+    player.anim = { kind: 'windup', motion, weaponStyle: wStyle, skillId: skill.id, ts: now, element: skill.element };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
     this.broadcast();
   }
@@ -1336,10 +1371,13 @@ class GameRoom {
         skillName: chainStep > 1 ? `Chain ×${chainStep}` : 'Weapon Strike',
         grade,
         canInterrupt: false,
+        motion: cmd.motion || this.resolveAttackMotion(player, null),
+        chainStep,
       });
     } else {
       const skill = this.getPlayerSkills(player).find((s) => s.id === cmd.skillId);
       if (skill) {
+        const skillMotion = cmd.motion || this.resolveAttackMotion(player, skill);
         const apGain = skill.apGain ?? skill.manaGain ?? 0;
         if (isFirstHit && apGain > 0) {
           player.mana = clamp(player.mana + apGain, 0, player.maxMana);
@@ -1462,9 +1500,30 @@ class GameRoom {
               canInterrupt: (skill.type === 'interrupt' || skill.type === 'party_shield') && (!isDouble || isGood),
               inflict: isFirstHit ? skill.inflict : null,
               burnStacksAdd: isFirstHit ? (skill.burnStacks || 1) : 0,
+              motion: skillMotion,
+              chainStep,
+              skillId: skill.id,
             });
             if (this.phase !== 'combat' || this.pendingTransition) break;
           }
+        } else {
+          player.anim = {
+            kind: 'support',
+            motion: 'support',
+            weaponStyle: player.equipped?.weapon?.style || 'runeblade',
+            skillId: skill.id,
+            ts: Date.now(),
+            element: skill.element,
+            grade,
+          };
+          this.emitEvent({
+            kind: 'vfx',
+            target: cmd.targetAllyId || 'party',
+            attackerId: player.id,
+            motion: 'support',
+            element: skill.element,
+            intensity: grade === 'perfect' ? 'high' : 'normal',
+          });
         }
       }
     }
@@ -1485,6 +1544,7 @@ class GameRoom {
         timingTight: Boolean(cmd.timingTight),
         movingCenter: Boolean(cmd.movingCenter),
       });
+      player.actionCmd.motion = cmd.motion;
       this.emitEvent({
         kind: 'callout',
         text: `CHAIN ×${nextStep}!`,
@@ -1501,7 +1561,7 @@ class GameRoom {
     this.broadcast();
   }
 
-  applyHitToEnemy(player, { targetEnemy = null, element, mult, skillName, grade, canInterrupt, inflict, burnStacksAdd = 1 }) {
+  applyHitToEnemy(player, { targetEnemy = null, element, mult, skillName, grade, canInterrupt, inflict, burnStacksAdd = 1, motion = null, chainStep = 1, skillId = null }) {
     const e = targetEnemy || this.enemy;
     if (!e || e.hp <= 0) return;
 
@@ -1604,7 +1664,19 @@ class GameRoom {
     e.hp = Math.max(0, e.hp - finalDmg);
     e.anim = { kind: 'hurt', ts: now, element };
     player.totalDamage += finalDmg;
-    player.anim = { kind: 'attack', ts: now, element, grade };
+    const resolvedMotion = motion || this.resolveAttackMotion(player, null);
+    const wStyle = player.equipped?.weapon?.style || 'unarmed';
+    player.anim = {
+      kind: 'attack',
+      motion: resolvedMotion,
+      weaponStyle: wStyle,
+      chainStep,
+      targetId: e.id,
+      skillId,
+      ts: now,
+      element,
+      grade,
+    };
 
     // Lifesteal
     if (player.stats.lifesteal > 0) {
@@ -1634,6 +1706,13 @@ class GameRoom {
     this.emitEvent({
       kind: 'vfx',
       target: 'enemy',
+      targetEnemyId: e.id,
+      attackerId: player.id,
+      motion: resolvedMotion,
+      weaponStyle: wStyle,
+      chainStep,
+      isCrit,
+      grade,
       element,
       intensity: grade === 'perfect' || reactionName ? 'high' : 'normal',
     });
@@ -1740,7 +1819,14 @@ class GameRoom {
     const atk = e?.attack;
     if (!e || !atk) return;
     e.attack = null;
-    e.anim = { kind: 'lunge', ts: Date.now(), element: e.weakElement };
+    e.anim = {
+      kind: 'lunge',
+      ts: Date.now(),
+      element: e.weakElement,
+      archetype: e.archetype,
+      isHeavy: Boolean(atk.isHeavy),
+      castName: atk.name,
+    };
     e.nextAttackAt = Date.now() + (e.tier === 'boss' ? 3100 : 3400);
 
     for (const targetId of atk.targetIds) {
@@ -1848,6 +1934,33 @@ class GameRoom {
         e.hp = Math.max(0, e.hp - counterDmg);
         p.totalDamage += counterDmg;
         p.mana = clamp(p.mana + 1, 0, p.maxMana);
+        const cMotion = this.resolveAttackMotion(p, null);
+        const cStyle = p.equipped?.weapon?.style || 'runeblade';
+        const cElem = p.equipped?.weapon?.element || 'volt';
+        p.anim = {
+          kind: 'attack',
+          motion: cMotion,
+          weaponStyle: cStyle,
+          chainStep: 2,
+          isCounter: true,
+          targetId: e.id,
+          ts: Date.now(),
+          element: cElem,
+          grade: 'perfect',
+        };
+        e.anim = { kind: 'hurt', ts: Date.now(), element: cElem };
+        this.emitEvent({
+          kind: 'vfx',
+          target: 'enemy',
+          targetEnemyId: e.id,
+          attackerId: p.id,
+          motion: cMotion,
+          weaponStyle: cStyle,
+          chainStep: 2,
+          grade: 'perfect',
+          element: cElem,
+          intensity: 'high',
+        });
         this.emitEvent({
           kind: 'callout',
           text: atk.totalHits > 1 ? `ALL ${atk.totalHits} PERFECT!` : 'COUNTER!',
@@ -1925,6 +2038,7 @@ class GameRoom {
       for (const p of this.humanPlayers()) {
         const drop = generateLoot({ tier: tier + 2, minRarity: 'rare', bonusLuck: 28 });
         p.inventory.unshift(drop);
+        this.emitEvent({ kind: 'loot_pop', playerId: p.id, item: drop });
       }
       this.emitEvent({ kind: 'callout', text: 'VICTORY!', sub: 'SPIRE CONQUERED', color: '#fbbf24' });
       this.pendingTransition = { phase: 'victory', at: Date.now() + 950 };
@@ -1991,6 +2105,9 @@ class GameRoom {
       if (p.inventory.length > 24) p.inventory.length = 24;
       const xpr = xpResults.get(p.id) || { xpGain, leveledUp: false, newLevel: p.level, unlockedSkills: [] };
       this.lootDrops.set(p.id, { items: drops, shards: shardsGain, ...xpr });
+      for (const d of drops) {
+        this.emitEvent({ kind: 'loot_pop', playerId: p.id, item: d });
+      }
     }
 
     // Bots auto-equip upgrades they'd earn
@@ -2218,18 +2335,46 @@ class GameRoom {
         const heal = Math.round(p.stats.atk * chosen.healMult);
         for (const a of this.players.values()) if (a.alive) a.hp = Math.min(a.maxHp, a.hp + heal);
         this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${heal} HP`, sub: chosen.name, color: '#4ade80' });
+      } else if (chosen.type === 'single_heal') {
+        const living = Array.from(this.players.values()).filter((a) => a.alive);
+        const target = living.sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0] || p;
+        const heal = Math.round(p.stats.atk * (chosen.healMult || 2.8));
+        target.hp = Math.min(target.maxHp, target.hp + heal);
+        this.emitEvent({ kind: 'combat_text', target: target.id, text: `+${heal} HP`, sub: chosen.name, color: '#4ade80' });
       } else if (chosen.type === 'party_shield') {
         const sh = Math.round(p.stats.atk * chosen.shieldMult * 0.9);
         for (const a of this.players.values()) if (a.alive) a.shield = Math.min(a.maxHp * 0.75, a.shield + sh);
         this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${sh} SHD`, sub: chosen.name, color: '#fde047' });
       }
-      this.applyHitToEnemy(p, {
-        element: chosen.element,
-        mult,
-        skillName: chosen.name,
-        grade,
-        canInterrupt: chosen.type === 'interrupt',
-      });
+      if ((chosen.mult || 0) > 0) {
+        this.applyHitToEnemy(p, {
+          element: chosen.element,
+          mult,
+          skillName: chosen.name,
+          grade,
+          canInterrupt: chosen.type === 'interrupt',
+          motion: this.resolveAttackMotion(p, chosen),
+          skillId: chosen.id,
+        });
+      } else {
+        p.anim = {
+          kind: 'support',
+          motion: 'support',
+          weaponStyle: p.equipped?.weapon?.style || 'runeblade',
+          skillId: chosen.id,
+          ts: Date.now(),
+          element: chosen.element,
+          grade,
+        };
+        this.emitEvent({
+          kind: 'vfx',
+          target: 'party',
+          attackerId: p.id,
+          motion: 'support',
+          element: chosen.element,
+          intensity: 'normal',
+        });
+      }
     } else {
       const wElem = p.equipped.weapon?.element || 'pyro';
       p.mana = clamp(p.mana + p.stats.manaPerAuto, 0, p.maxMana);
@@ -2239,6 +2384,7 @@ class GameRoom {
         skillName: 'Weapon Strike',
         grade: 'good',
         canInterrupt: false,
+        motion: this.resolveAttackMotion(p, null),
       });
     }
 
