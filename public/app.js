@@ -467,7 +467,30 @@
 
     // Enemy cast / active block warning
     const castWrap = $('enemy-cast-wrap');
+    const isMyTurn = state.turnPhase === 'player' && state.turnActorId === myId && !me.actionCmd;
+    const isEnemyTurn = state.turnPhase === 'enemy' && Boolean(e.attack);
+
+    // Clear Round & Turn Banner
+    const turnBanner = $('turn-banner');
+    $('round-chip').textContent = `ROUND ${state.turnRound || 1}`;
+    if (isEnemyTurn) {
+      turnBanner.className = 'turn-banner enemy';
+      $('turn-text').textContent = 'ENEMY TURN — PARRY!';
+    } else if (state.turnPhase === 'player' && state.turnActorId === myId) {
+      turnBanner.className = 'turn-banner player';
+      $('turn-text').textContent = me.actionCmd ? 'TIME YOUR STRIKE!' : 'YOUR TURN';
+    } else if (state.turnActorId && state.turnActorId !== 'enemy') {
+      const actor = state.players.find((p) => p.id === state.turnActorId);
+      turnBanner.className = 'turn-banner ally';
+      $('turn-text').textContent = actor ? `${actor.name.toUpperCase()}'S TURN` : 'WAITING...';
+    } else {
+      turnBanner.className = 'turn-banner';
+      $('turn-text').textContent = 'NEXT TURN...';
+    }
+
     const blockBtn = $('btn-block');
+    const blockMeta = blockBtn.querySelector('.skill-meta');
+    const blockName = blockBtn.querySelector('.skill-name');
     if (e.attack) {
       castWrap.classList.remove('hidden');
       $('enemy-cast-name').textContent = `${e.attack.name}${e.attack.isAoe ? ' (PARTY)' : ''}`;
@@ -477,22 +500,29 @@
       $('enemy-cast-fill').style.width = `${p}%`;
       const isTargeted = e.attack.targetIds.includes(myId);
       blockBtn.classList.toggle('urgent', isTargeted && !me.blockState);
+      blockBtn.disabled = !isTargeted || Boolean(me.blockState);
+      if (blockName) blockName.textContent = 'Parry!';
+      if (blockMeta) blockMeta.textContent = 'Gold Glint';
     } else {
       castWrap.classList.add('hidden');
       blockBtn.classList.remove('urgent');
+      blockBtn.disabled = !isMyTurn;
+      if (blockName) blockName.textContent = 'Guard';
+      if (blockMeta) blockMeta.textContent = '+Shield +MP';
     }
 
-    // Party cards
+    // Party cards (with active turn highlight!)
     $('combat-party-cards').innerHTML = state.players.map((p) => {
       const cls = meta.classes[p.classId];
       const hpP = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
       const shP = Math.max(0, Math.min(100, (p.shield / p.maxHp) * 100));
       const mpP = Math.max(0, Math.min(100, (p.mana / p.maxMana) * 100));
+      const isActive = state.turnActorId === p.id;
       return `
-        <div class="hero-card ${p.id === myId ? 'is-self' : ''} ${p.alive ? '' : 'dead'}">
+        <div class="hero-card ${p.id === myId ? 'is-self' : ''} ${isActive ? 'active-turn' : ''} ${p.alive ? '' : 'dead'}">
           <div class="hero-card-head">
-            <span>${p.name}</span>
-            <span class="role-mini" style="color:${cls?.color || '#b8aa95'}">${cls?.name || p.classId}</span>
+            <span>${p.name}${isActive ? ' ▸' : ''}</span>
+            <span class="role-mini" style="color:${isActive ? '#fde047' : (cls?.color || '#b8aa95')}">${isActive ? 'TURN' : (cls?.name || p.classId)}</span>
           </div>
           <div class="mini-bar">
             <div class="mini-bar-fill" style="width:${hpP}%"></div>
@@ -506,25 +536,23 @@
       `;
     }).join('');
 
-    // Skill buttons
+    // Skill buttons (turn-based cooldowns in turns!)
     const myCls = meta.classes[me.classId];
     if (myCls) {
-      const now = nowServer();
       $('skill-buttons').innerHTML = myCls.skills.map((s) => {
         const em = elemMeta(s.element);
-        const readyAt = me.cooldowns?.[s.id] || 0;
-        const cdLeft = Math.max(0, (readyAt - now) / 1000);
+        const turnsLeft = Math.max(0, Math.floor(me.cooldowns?.[s.id] || 0));
         const noMana = me.mana < s.mana;
         const isWeak = e.weakElement === s.element;
-        const disabled = !me.alive || cdLeft > 0 || noMana || Boolean(me.actionCmd);
+        const disabled = !me.alive || !isMyTurn || turnsLeft > 0 || noMana;
         return `
           <button type="button" class="skill-btn ${isWeak ? 'weak-match' : ''}" data-skill="${s.id}" ${disabled ? 'disabled' : ''} title="${s.desc}">
             <span class="key-cap">${s.key}</span>
             <span class="skill-elem-dot" style="background:${em.color};box-shadow:0 0 8px ${em.color}"></span>
             <span class="skill-icon">${s.icon}</span>
             <span class="skill-name">${s.name}</span>
-            <span class="skill-meta">${s.mana > 0 ? `${s.mana} MP` : `+${s.manaGain || 16} MP`}</span>
-            ${cdLeft > 0 ? `<div class="cd-overlay">${cdLeft.toFixed(1)}</div>` : ''}
+            <span class="skill-meta">${s.mana > 0 ? `${s.mana} MP` : `+${s.manaGain || 20} MP`}</span>
+            ${turnsLeft > 0 ? `<div class="cd-overlay">${turnsLeft}T</div>` : ''}
           </button>
         `;
       }).join('');
@@ -538,7 +566,7 @@
       });
     }
 
-    $('btn-strike').disabled = !me.alive;
+    $('btn-strike').disabled = !me.alive || !isMyTurn;
   }
 
   function renderTimingWidget(me) {

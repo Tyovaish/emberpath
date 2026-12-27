@@ -59,6 +59,12 @@ class GameRoom {
     this.pendingEvents = [];
     this.companionCounter = 0;
     this.autoAdvanceAt = 0;
+    // Turn-based combat state (Stick of Truth style!)
+    this.turnPhase = 'player'; // player | bot | enemy | pause
+    this.turnQueue = [];
+    this.turnActorId = null;
+    this.turnRound = 1;
+    this.turnDelayUntil = 0;
     this.tickTimer = setInterval(() => this.tick(), 50);
   }
 
@@ -418,6 +424,7 @@ class GameRoom {
     if (node.type === 'monster' || node.type === 'elite' || node.type === 'boss') {
       this.spawnEnemy(node);
       this.phase = 'combat';
+      this.startCombatTurns();
       this.emitEvent({ kind: 'sound', sound: node.type === 'boss' ? 'boss_horn' : 'battle_start' });
     } else if (node.type === 'campfire') {
       this.campUsedBy.clear();
@@ -512,13 +519,150 @@ class GameRoom {
 
   // ===== STICK OF TRUTH ACTIVE ACTION COMMANDS =====
 
+  startCombatTurns() {
+    this.turnRound = 1;
+    this.turnDelayUntil = 0;
+    this.buildTurnQueue();
+    this.advanceTurn(true);
+  }
+
+  buildTurnQueue() {
+    const alive = Array.from(this.players.values()).filter((p) => p.alive);
+    // Humans act first so you always lead the round!
+    const humans = alive.filter((p) => !p.isBot).map((p) => p.id);
+    const bots = alive.filter((p) => p.isBot).map((p) => p.id);
+    this.turnQueue = [...humans, ...bots];
+  }
+
+  startNextRound() {
+    if (!this.enemy || this.enemy.hp <= 0 || this.phase !== 'combat') return;
+    this.turnRound += 1;
+
+    // Decrement turn-based cooldowns by 1 round
+    for (const p of this.players.values()) {
+      for (const k of Object.keys(p.cooldowns)) {
+        p.cooldowns[k] = Math.max(0, (p.cooldowns[k] || 0) - 1);
+      }
+      p.blockState = null;
+    }
+
+    // Rotate enemy weakness every 2 rounds
+    if (this.turnRound % 2 === 1) {
+      const e = this.enemy;
+      e.weakIndex = (e.weakIndex + 1) % e.weakCycle.length;
+      e.weakElement = e.weakCycle[e.weakIndex];
+      this.emitEvent({
+        kind: 'callout',
+        text: `WEAK: ${ELEMENTS[e.weakElement].name.toUpperCase()}`,
+        sub: `ROUND ${this.turnRound}`,
+        color: ELEMENTS[e.weakElement].color,
+      });
+    }
+
+    this.buildTurnQueue();
+    this.advanceTurn(true);
+  }
+
+  advanceTurn(immediate = false) {
+    if (!this.enemy || this.enemy.hp <= 0 || this.phase !== 'combat') return;
+    const now = Date.now();
+
+    if (!immediate) {
+      this.turnPhase = 'pause';
+      this.turnActorId = null;
+      this.turnDelayUntil = now + 520;
+      return;
+    }
+
+    while (this.turnQueue.length > 0) {
+      const nextId = this.turnQueue.shift();
+      const actor = this.players.get(nextId);
+      if (!actor || !actor.alive) continue;
+      this.turnActorId = actor.id;
+      if (actor.isBot) {
+        this.turnPhase = 'bot';
+        this.turnDelayUntil = now + 520;
+      } else {
+        this.turnPhase = 'player';
+        this.turnDelayUntil = 0;
+      }
+      this.broadcast();
+      return;
+    }
+
+    // All living heroes acted -> Enemy Turn!
+    this.turnActorId = 'enemy';
+    this.turnPhase = 'enemy';
+    this.startEnemyTurn();
+  }
+
+  startEnemyTurn() {
+    const e = this.enemy;
+    if (!e || e.hp <= 0 || this.phase !== 'combat') return;
+    const now = Date.now();
+
+    // Burn DoT ticks at the start of enemy's turn
+    if (now < e.burnUntil && e.burnDmg > 0) {
+      e.hp = Math.max(0, e.hp - e.burnDmg);
+      this.emitEvent({ kind: 'combat_text', target: 'enemy', text: `${e.burnDmg}`, sub: 'BURN', color: '#fb923c' });
+      if (e.hp <= 0) {
+        this.handleEnemyDefeated();
+        return;
+      }
+    }
+
+    // If stunned/broken, enemy skips its turn!
+    if (now < e.stunUntil || e.skipNextTurn) {
+      e.skipNextTurn = false;
+      this.emitEvent({ kind: 'callout', text: 'STUNNED!', sub: 'ENEMY SKIPPED', color: '#fde047' });
+      this.turnPhase = 'pause';
+      this.turnActorId = null;
+      this.turnDelayUntil = now + 900;
+      this.turnQueue = [];
+      this.pendingRoundReset = true;
+      this.broadcast();
+      return;
+    }
+
+    const aliveIds = Array.from(this.players.values()).filter((p) => p.alive).map((p) => p.id);
+    if (aliveIds.length === 0) {
+      this.phase = 'defeat';
+      this.broadcast();
+      return;
+    }
+
+    e.attackCount += 1;
+    const isHeavy = e.attackCount % 2 === 0;
+    const isAoe = isHeavy && (e.tier === 'boss' || e.tier === 'elite' || Math.random() < 0.6);
+    const targetIds = isAoe ? aliveIds : [pick(aliveIds)];
+    const durationMs = isHeavy ? 2450 : 2100;
+    e.attack = {
+      id: 'atk_' + now,
+      name: isHeavy ? e.castName : 'Savage Strike',
+      isHeavy,
+      isAoe,
+      targetIds,
+      startedAt: now,
+      durationMs,
+      flashStart: 0.62,
+      flashEnd: 0.90,
+      mult: isHeavy ? e.castMult : 1.0,
+    };
+    this.emitEvent({
+      kind: 'sound',
+      sound: isHeavy ? 'boss_windup' : 'enemy_windup',
+    });
+    this.broadcast();
+  }
+
   handleBasicAttack(player) {
     if (this.phase !== 'combat' || !this.enemy || !player.alive) return;
     if (player.actionCmd) {
-      // Pressing attack while in an action command acts as timing input!
       this.handleActionInput(player);
       return;
     }
+    if (this.turnPhase !== 'player' || this.turnActorId !== player.id) return;
+
     const wElem = player.equipped.weapon?.element || 'pyro';
     const timingExt = (player.stats.timingBonusMs || 0) / 1000;
     const durationMs = 1150;
@@ -547,14 +691,15 @@ class GameRoom {
 
   handleCastSkill(player, skillId) {
     if (this.phase !== 'combat' || !this.enemy || !player.alive) return;
-    if (player.actionCmd) return; // finish current action command first
+    if (player.actionCmd) return;
+    if (this.turnPhase !== 'player' || this.turnActorId !== player.id) return;
     const cls = CLASSES[player.classId];
     const skill = cls.skills.find((s) => s.id === skillId);
     if (!skill) return;
 
     const now = Date.now();
-    const readyAt = player.cooldowns[skill.id] || 0;
-    if (now < readyAt) return;
+    const turnsLeft = player.cooldowns[skill.id] || 0;
+    if (turnsLeft > 0) return;
     if (player.mana < skill.mana) {
       this.sendTo(player.id, { type: 'toast', text: 'Not enough Mana!' });
       return;
@@ -600,10 +745,9 @@ class GameRoom {
       cmd.maxTaps = 16;
     }
 
-    // Reserve mana & cooldown immediately (feels crisp)
+    // Deduct mana & apply turn-based cooldown (increments on round end, +1 offset since current turn is in progress)
     player.mana = clamp(player.mana - skill.mana, 0, player.maxMana);
-    const cdMs = skill.cd * 1000 * (1 - player.stats.haste / 100);
-    player.cooldowns[skill.id] = now + cdMs;
+    player.cooldowns[skill.id] = skill.cdTurns > 0 ? skill.cdTurns + 1 : 0;
     player.actionCmd = cmd;
     player.anim = { kind: 'windup', ts: now, element: skill.element };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
@@ -741,6 +885,9 @@ class GameRoom {
         grade,
         canInterrupt: false,
       });
+      if (this.enemy && this.enemy.hp > 0 && this.phase === 'combat') {
+        this.advanceTurn(false);
+      }
       this.broadcast();
       return;
     }
@@ -818,6 +965,9 @@ class GameRoom {
       });
     }
 
+    if (this.enemy && this.enemy.hp > 0 && this.phase === 'combat') {
+      this.advanceTurn(false);
+    }
     this.broadcast();
   }
 
@@ -846,6 +996,7 @@ class GameRoom {
         if (rx.vulnSec) e.vulnUntil = Math.max(e.vulnUntil, now + rx.vulnSec * 1000);
         if (rx.stunSec) {
           e.stunUntil = Math.max(e.stunUntil, now + rx.stunSec * 1000);
+          e.skipNextTurn = true;
           e.attack = null;
         }
         if (rx.shieldPct) {
@@ -947,7 +1098,29 @@ class GameRoom {
   // ===== STICK OF TRUTH ACTIVE BLOCK / PARRY =====
 
   handleBlockInput(player, clientProgress) {
-    if (this.phase !== 'combat' || !this.enemy || !this.enemy.attack || !player.alive) return;
+    if (this.phase !== 'combat' || !this.enemy || !player.alive) return;
+
+    // During your OWN turn (no enemy attack active), pressing Block performs GUARD (shield + mana + ends turn)
+    if (!this.enemy.attack) {
+      if (this.turnPhase === 'player' && this.turnActorId === player.id && !player.actionCmd) {
+        const sh = Math.round(player.stats.def * 2.1 + 26);
+        player.shield = Math.min(player.maxHp * 0.75, player.shield + sh);
+        player.mana = clamp(player.mana + 22, 0, player.maxMana);
+        player.anim = { kind: 'block_perfect', ts: Date.now(), element: 'terra' };
+        this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
+        this.emitEvent({
+          kind: 'combat_text',
+          target: player.id,
+          text: `+${sh} SHD`,
+          sub: 'GUARD +22 MP',
+          color: '#7dd3fc',
+        });
+        this.advanceTurn(false);
+        this.broadcast();
+      }
+      return;
+    }
+
     const atk = this.enemy.attack;
     if (!atk.targetIds.includes(player.id)) return;
     if (player.blockState && player.blockState.attackId === atk.id) return;
@@ -1063,7 +1236,15 @@ class GameRoom {
     if (!anyAlive) {
       this.phase = 'defeat';
       this.emitEvent({ kind: 'sound', sound: 'defeat' });
+      this.broadcast();
+      return;
     }
+
+    // Brief beat, then start the next round!
+    this.turnPhase = 'pause';
+    this.turnActorId = null;
+    this.pendingRoundReset = true;
+    this.turnDelayUntil = Date.now() + 650;
     this.broadcast();
   }
 
@@ -1315,11 +1496,68 @@ class GameRoom {
     this.broadcast();
   }
 
-  // ===== REAL-TIME TICK SIMULATION =====
+  // ===== TURN-BASED SIMULATION TICK =====
+
+  executeBotTurn(p) {
+    const e = this.enemy;
+    if (!e || e.hp <= 0 || !p || !p.alive) {
+      this.advanceTurn(false);
+      return;
+    }
+    const cls = CLASSES[p.classId];
+    let chosen = null;
+    const lowAlly = Array.from(this.players.values()).find((a) => a.alive && a.hp / a.maxHp < 0.65);
+    if (lowAlly) {
+      chosen = cls.skills.find((s) => (s.type === 'party_heal' || s.type === 'damage_heal') && (p.cooldowns[s.id] || 0) <= 0 && p.mana >= s.mana);
+    }
+    if (!chosen) {
+      chosen = cls.skills.find((s) => s.element === e.weakElement && (p.cooldowns[s.id] || 0) <= 0 && p.mana >= s.mana);
+    }
+    if (!chosen) {
+      chosen = cls.skills.find((s) => (p.cooldowns[s.id] || 0) <= 0 && p.mana >= s.mana);
+    }
+
+    if (chosen) {
+      p.mana = clamp(p.mana - chosen.mana + (chosen.manaGain || 0), 0, p.maxMana);
+      p.cooldowns[chosen.id] = chosen.cdTurns > 0 ? chosen.cdTurns + 1 : 0;
+      const grade = Math.random() < 0.38 ? 'perfect' : 'good';
+      const mult = chosen.mult * (grade === 'perfect' ? 1.32 : 1.05);
+      if (chosen.type === 'party_heal') {
+        const heal = Math.round(p.stats.atk * chosen.healMult);
+        for (const a of this.players.values()) if (a.alive) a.hp = Math.min(a.maxHp, a.hp + heal);
+        this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${heal} HP`, sub: chosen.name, color: '#4ade80' });
+      } else if (chosen.type === 'party_shield') {
+        const sh = Math.round(p.stats.atk * chosen.shieldMult * 0.9);
+        for (const a of this.players.values()) if (a.alive) a.shield = Math.min(a.maxHp * 0.75, a.shield + sh);
+        this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${sh} SHD`, sub: chosen.name, color: '#fde047' });
+      }
+      this.applyHitToEnemy(p, {
+        element: chosen.element,
+        mult,
+        skillName: chosen.name,
+        grade,
+        canInterrupt: chosen.type === 'interrupt',
+      });
+    } else {
+      const wElem = p.equipped.weapon?.element || 'pyro';
+      p.mana = clamp(p.mana + p.stats.manaPerAuto, 0, p.maxMana);
+      this.applyHitToEnemy(p, {
+        element: wElem,
+        mult: 0.95,
+        skillName: 'Weapon Strike',
+        grade: 'good',
+        canInterrupt: false,
+      });
+    }
+
+    if (this.enemy && this.enemy.hp > 0 && this.phase === 'combat') {
+      this.advanceTurn(false);
+    }
+    this.broadcast();
+  }
 
   tick() {
     const now = Date.now();
-    const dt = Math.min(0.25, (now - this.lastTick) / 1000);
     this.lastTick = now;
 
     if (this.phase === 'map' && this.voteDeadline > 0 && now >= this.voteDeadline) {
@@ -1329,158 +1567,41 @@ class GameRoom {
     if (this.phase === 'combat' && this.enemy && this.enemy.hp > 0) {
       const e = this.enemy;
 
-      // Rotate enemy elemental weakness periodically
-      if (now >= e.weakRotateAt) {
-        e.weakIndex = (e.weakIndex + 1) % e.weakCycle.length;
-        e.weakElement = e.weakCycle[e.weakIndex];
-        e.weakRotateAt = now + 9500;
-        this.emitEvent({
-          kind: 'callout',
-          text: `WEAK: ${ELEMENTS[e.weakElement].name.toUpperCase()}`,
-          color: ELEMENTS[e.weakElement].color,
-        });
-      }
-
-      // Burn DoT tick
-      if (now < e.burnUntil && now >= e.burnTickAt) {
-        e.burnTickAt = now + 1000;
-        e.hp = Math.max(0, e.hp - e.burnDmg);
-        this.emitEvent({ kind: 'combat_text', target: 'enemy', text: `${e.burnDmg}`, sub: 'BURN', color: '#fb923c' });
-        if (e.hp <= 0) {
-          this.handleEnemyDefeated();
-          return;
-        }
-      }
-
-      // Player action command timeouts
+      // Active player Action Command timeout (only while executing a chosen move)
       for (const p of this.players.values()) {
         if (!p.alive) continue;
         if (p.actionCmd && now >= p.actionCmd.startedAt + p.actionCmd.durationMs) {
           this.resolveActionCommand(p);
           if (!this.enemy || this.enemy.hp <= 0) return;
         }
-
-        // Auto-attacks (only when not currently in an active Action Command!)
-        if (!p.actionCmd && !p.isBot) {
-          p.autoTimer -= dt;
-          if (p.autoTimer <= 0) {
-            p.autoTimer = p.stats.attackInterval;
-            // Quick AQW auto-attack generates mana & deals chip damage without interrupting flow
-            p.mana = clamp(p.mana + p.stats.manaPerAuto, 0, p.maxMana);
-            const autoDmg = Math.max(4, Math.round(p.stats.atk * 0.48 * (100 / (100 + e.def * 2.2))));
-            e.hp = Math.max(0, e.hp - autoDmg);
-            p.totalDamage += autoDmg;
-            p.anim = { kind: 'attack', ts: now, element: p.equipped.weapon?.element || 'pyro' };
-            this.emitEvent({
-              kind: 'combat_text',
-              target: 'enemy',
-              text: `${autoDmg}`,
-              color: '#d6d3d1',
-              isAuto: true,
-              playerId: p.id,
-            });
-            if (e.hp <= 0) {
-              this.handleEnemyDefeated();
-              return;
-            }
-          }
-        }
-
-        // Companion AI
-        if (p.isBot) {
-          p.autoTimer -= dt;
-          if (p.autoTimer <= 0) {
-            const cls = CLASSES[p.classId];
-            // Pick an available skill that matches weakness or heal/interrupt
-            let chosen = null;
-            if (e.attack) {
-              chosen = cls.skills.find((s) => s.type === 'interrupt' && now >= (p.cooldowns[s.id] || 0) && p.mana >= s.mana);
-            }
-            const lowAlly = Array.from(this.players.values()).find((a) => a.alive && a.hp / a.maxHp < 0.62);
-            if (!chosen && lowAlly) {
-              chosen = cls.skills.find((s) => (s.type === 'party_heal' || s.type === 'damage_heal') && now >= (p.cooldowns[s.id] || 0) && p.mana >= s.mana);
-            }
-            if (!chosen) {
-              chosen = cls.skills.find((s) => s.element === e.weakElement && now >= (p.cooldowns[s.id] || 0) && p.mana >= s.mana);
-            }
-            if (!chosen) {
-              chosen = cls.skills.find((s) => now >= (p.cooldowns[s.id] || 0) && p.mana >= s.mana);
-            }
-
-            if (chosen) {
-              p.mana = clamp(p.mana - chosen.mana + (chosen.manaGain || 0), 0, p.maxMana);
-              p.cooldowns[chosen.id] = now + chosen.cd * 1000 * 1.15;
-              const grade = Math.random() < 0.35 ? 'perfect' : 'good';
-              const mult = chosen.mult * (grade === 'perfect' ? 1.35 : 1.05);
-              if (chosen.type === 'party_heal') {
-                const heal = Math.round(p.stats.atk * chosen.healMult);
-                for (const a of this.players.values()) if (a.alive) a.hp = Math.min(a.maxHp, a.hp + heal);
-                this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${heal} HP`, color: '#4ade80' });
-              } else if (chosen.type === 'party_shield') {
-                const sh = Math.round(p.stats.atk * chosen.shieldMult * 0.9);
-                for (const a of this.players.values()) if (a.alive) a.shield = Math.min(a.maxHp * 0.75, a.shield + sh);
-                this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${sh} SHD`, color: '#fde047' });
-              }
-              this.applyHitToEnemy(p, {
-                element: chosen.element,
-                mult,
-                skillName: chosen.name,
-                grade,
-                canInterrupt: chosen.type === 'interrupt',
-              });
-              p.autoTimer = 2.0 + Math.random() * 0.9;
-            } else {
-              p.mana = clamp(p.mana + p.stats.manaPerAuto, 0, p.maxMana);
-              const autoDmg = Math.max(4, Math.round(p.stats.atk * 0.55 * (100 / (100 + e.def * 2.2))));
-              e.hp = Math.max(0, e.hp - autoDmg);
-              p.totalDamage += autoDmg;
-              p.anim = { kind: 'attack', ts: now, element: p.equipped.weapon?.element || 'pyro' };
-              this.emitEvent({ kind: 'combat_text', target: 'enemy', text: `${autoDmg}`, color: '#a8a29e', isAuto: true });
-              p.autoTimer = p.stats.attackInterval * 1.1;
-            }
-            if (!this.enemy || this.enemy.hp <= 0) {
-              if (this.enemy && this.enemy.hp <= 0) this.handleEnemyDefeated();
-              return;
-            }
-          }
-        }
       }
 
-      // Enemy Attack Telegraph (Stick of Truth active Block/Parry!)
-      if (now >= e.stunUntil) {
-        if (!e.attack && now >= e.nextAttackAt) {
-          const aliveIds = Array.from(this.players.values()).filter((p) => p.alive).map((p) => p.id);
-          if (aliveIds.length > 0) {
-            e.attackCount += 1;
-            const isHeavy = e.attackCount % 2 === 0;
-            const isAoe = isHeavy && (e.tier === 'boss' || e.tier === 'elite' || Math.random() < 0.55);
-            const targetIds = isAoe ? aliveIds : [pick(aliveIds)];
-            const durationMs = isHeavy ? 2400 : 1950;
-            e.attack = {
-              id: 'atk_' + now,
-              name: isHeavy ? e.castName : 'Savage Strike',
-              isHeavy,
-              isAoe,
-              targetIds,
-              startedAt: now,
-              durationMs,
-              // Golden Block Glint window (Stick of Truth style!)
-              flashStart: 0.62,
-              flashEnd: 0.90,
-              mult: isHeavy ? e.castMult : 1.0,
-            };
-            this.emitEvent({
-              kind: 'sound',
-              sound: isHeavy ? 'boss_windup' : 'enemy_windup',
-            });
-          }
-        } else if (e.attack && now >= e.attack.startedAt + e.attack.durationMs) {
-          this.resolveEnemyAttack();
+      // Pause beat between actors (or between enemy turn and next round)
+      if (this.turnPhase === 'pause' && now >= this.turnDelayUntil) {
+        if (this.pendingRoundReset) {
+          this.pendingRoundReset = false;
+          this.startNextRound();
+        } else {
+          this.advanceTurn(true);
         }
+        return;
+      }
+
+      // AI Companion turn (one at a time, crisp beat!)
+      if (this.turnPhase === 'bot' && now >= this.turnDelayUntil) {
+        const bot = this.players.get(this.turnActorId);
+        this.executeBotTurn(bot);
+        return;
+      }
+
+      // Enemy Attack Telegraph resolution (active parry window)
+      if (this.turnPhase === 'enemy' && e.attack && now >= e.attack.startedAt + e.attack.durationMs) {
+        this.resolveEnemyAttack();
+        return;
       }
     }
 
-    if (now - this.lastBroadcast >= 80) {
+    if (now - this.lastBroadcast >= 100) {
       this.broadcast();
     }
   }
@@ -1532,10 +1653,14 @@ class GameRoom {
       currentNode: this.currentNode,
       votes: Object.fromEntries(this.votes.entries()),
       voteDeadline: this.voteDeadline,
+      turnPhase: this.turnPhase,
+      turnActorId: this.turnActorId,
+      turnRound: this.turnRound,
+      turnQueue: this.turnQueue,
       players,
       enemy: this.enemy ? {
         ...this.enemy,
-        stunned: now < this.enemy.stunUntil,
+        stunned: now < this.enemy.stunUntil || Boolean(this.enemy.skipNextTurn),
         staggered: now < this.enemy.staggerUntil,
         vuln: now < this.enemy.vulnUntil,
         burning: now < this.enemy.burnUntil,

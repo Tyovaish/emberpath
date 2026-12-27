@@ -660,6 +660,46 @@ input[type="text"]:focus {
   align-items: center;
   gap: 8px;
 }
+
+.turn-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(184, 145, 82, 0.3);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.turn-banner strong {
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+.turn-banner.player {
+  background: rgba(251, 191, 36, 0.18);
+  border-color: #fbbf24;
+  color: #fef3c7;
+}
+.turn-banner.ally {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+}
+.turn-banner.enemy {
+  background: rgba(220, 38, 38, 0.25);
+  border-color: #ef4444;
+  color: #fecaca;
+}
+.round-chip {
+  font-weight: 700;
+  color: var(--brass-bright);
+  font-variant-numeric: tabular-nums;
+}
 .enemy-name-row h2 {
   font-size: 17px;
   letter-spacing: 0.06em;
@@ -928,6 +968,11 @@ input[type="text"]:focus {
 .hero-card.is-self {
   border-color: var(--brass-bright);
   background: rgba(46, 36, 26, 0.95);
+}
+.hero-card.active-turn {
+  border-color: #fde047;
+  box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.55), 0 0 14px rgba(251, 191, 36, 0.35);
+  transform: translateY(-2px);
 }
 .hero-card.dead { opacity: 0.45; filter: grayscale(0.7); }
 .hero-card-head {
