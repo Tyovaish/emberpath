@@ -201,11 +201,12 @@
         <div class="enemy-cast-wrap hidden" id="enemy-cast-wrap">
           <div class="enemy-cast-head">
             <span id="enemy-cast-name">Quake Fist</span>
-            <span class="parry-hint">BLOCK [GOLD] · DODGE [WIDE]</span>
+            <span class="parry-hint">50% · FULL · COUNTER</span>
           </div>
           <div class="enemy-cast-track">
-            <div class="enemy-dodge-zone" id="enemy-dodge-zone"></div>
+            <div class="enemy-half-zone" id="enemy-half-zone"></div>
             <div class="enemy-cast-zone" id="enemy-cast-zone"></div>
+            <div class="enemy-counter-zone" id="enemy-counter-zone"></div>
             <div class="enemy-cast-fill" id="enemy-cast-fill"></div>
           </div>
         </div>
@@ -261,17 +262,11 @@
           </button>
         </div>
 
-        <!-- State 3: BIG BLOCK & DODGE buttons pop up when defending -->
-        <div id="dock-defend-panel" class="dock-defend hidden">
+        <!-- State 3: Single BIG BLOCK button when defending -->
+        <div id="dock-defend-panel" class="dock-contextual hidden">
           <button id="btn-block" class="big-action-btn defend-block-btn" type="button">
-            <span class="big-btn-icon">🛡</span>
-            <span class="big-btn-label">BLOCK</span>
-            <span class="big-btn-sub">Gold zone · Counter!</span>
-          </button>
-          <button id="btn-dodge" class="big-action-btn defend-dodge-btn" type="button">
-            <span class="big-btn-icon">💨</span>
-            <span class="big-btn-label">DODGE</span>
-            <span class="big-btn-sub">Wide gold zone · Evade 100%</span>
+            <span class="big-btn-label">BLOCK!</span>
+            <span class="big-btn-sub">Outer: 50% Block · Gold: Full Block · Sliver: COUNTER!</span>
           </button>
         </div>
 
@@ -281,7 +276,7 @@
         </div>
 
         <div class="combat-hint">
-          Pick an attack → tap <strong>STOP!</strong> on the gold sliver to chain ×3 · When attacked, choose <strong>BLOCK</strong> or <strong>DODGE</strong>!
+          Pick an attack → tap <strong>STOP!</strong> on the gold sliver to chain ×3 · When attacked, tap <strong>BLOCK!</strong>
         </div>
       </footer>
     </main>

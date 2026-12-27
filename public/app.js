@@ -244,19 +244,19 @@
         if (renderer) renderer.addShake(11);
       } else if (evt.kind === 'block_feedback' && evt.playerId === myId && renderer) {
         const pos = renderer.resolveTargetPos(myId);
-        const label = evt.quality === 'dodged'
-          ? 'DODGED!'
-          : evt.quality === 'perfect'
-            ? 'PERFECT BLOCK!'
-            : (evt.quality === 'good' ? 'GOOD BLOCK' : 'EARLY!');
-        const color = evt.quality === 'dodged'
-          ? '#38bdf8'
-          : evt.quality === 'perfect'
+        const label = evt.quality === 'counter'
+          ? 'COUNTER!'
+          : evt.quality === 'full'
+            ? 'FULL BLOCK!'
+            : (evt.quality === 'half' ? '50% BLOCK' : 'EARLY!');
+        const color = evt.quality === 'counter'
+          ? '#fef08a'
+          : evt.quality === 'full'
             ? '#fbbf24'
-            : (evt.quality === 'good' ? '#7dd3fc' : '#f87171');
-        renderer.spawnFloater(myId, label, '', color, evt.quality === 'perfect' || evt.quality === 'dodged', false);
-        if (evt.quality === 'perfect' || evt.quality === 'dodged') {
-          renderer.spawnBurst(pos.x + 26, pos.y - 40, evt.quality === 'dodged' ? 'cryo' : 'volt', 20);
+            : (evt.quality === 'half' ? '#7dd3fc' : '#f87171');
+        renderer.spawnFloater(myId, label, '', color, evt.quality === 'counter' || evt.quality === 'full', false);
+        if (evt.quality === 'counter' || evt.quality === 'full') {
+          renderer.spawnBurst(pos.x + 26, pos.y - 40, evt.quality === 'counter' ? 'volt' : 'astral', 20);
         }
       } else if (evt.kind === 'timing_feedback' && evt.playerId === myId && renderer) {
         const label = evt.grade === 'perfect' ? 'PERFECT!' : (evt.grade === 'good' ? 'GOOD!' : 'MISS');
@@ -504,7 +504,6 @@
     const dockDefend = $('dock-defend-panel');
     const dockWait = $('dock-wait-panel');
     const blockBtn = $('btn-block');
-    const dodgeBtn = $('btn-dodge');
 
     dockAttack.classList.add('hidden');
     dockStop.classList.add('hidden');
@@ -514,17 +513,25 @@
     if (e.attack) {
       castWrap.classList.remove('hidden');
       $('enemy-cast-name').textContent = `${e.attack.name}${e.attack.isAoe ? ' (PARTY)' : ''}`;
-      const dStart = e.attack.dodgeStart ?? 0.44;
-      const dEnd = e.attack.dodgeEnd ?? 0.90;
-      const bStart = e.attack.blockStart ?? e.attack.flashStart ?? 0.62;
-      const bEnd = e.attack.blockEnd ?? e.attack.flashEnd ?? 0.84;
-      const dodgeZone = $('enemy-dodge-zone');
-      if (dodgeZone) {
-        dodgeZone.style.left = `${dStart * 100}%`;
-        dodgeZone.style.width = `${(dEnd - dStart) * 100}%`;
+      const hStart = e.attack.halfStart ?? 0.46;
+      const hEnd = e.attack.halfEnd ?? 0.90;
+      const fStart = e.attack.fullStart ?? 0.62;
+      const fEnd = e.attack.fullEnd ?? 0.82;
+      const cStart = e.attack.counterStart ?? 0.69;
+      const cEnd = e.attack.counterEnd ?? 0.75;
+
+      const halfEl = $('enemy-half-zone');
+      if (halfEl) {
+        halfEl.style.left = `${hStart * 100}%`;
+        halfEl.style.width = `${(hEnd - hStart) * 100}%`;
       }
-      $('enemy-cast-zone').style.left = `${bStart * 100}%`;
-      $('enemy-cast-zone').style.width = `${(bEnd - bStart) * 100}%`;
+      $('enemy-cast-zone').style.left = `${fStart * 100}%`;
+      $('enemy-cast-zone').style.width = `${(fEnd - fStart) * 100}%`;
+      const counterEl = $('enemy-counter-zone');
+      if (counterEl) {
+        counterEl.style.left = `${cStart * 100}%`;
+        counterEl.style.width = `${(cEnd - cStart) * 100}%`;
+      }
       const p = Math.min(100, (e.attack.progress || 0) * 100);
       $('enemy-cast-fill').style.width = `${p}%`;
 
@@ -533,11 +540,14 @@
       if (isTargeted && !alreadyActed) {
         dockDefend.classList.remove('hidden');
         blockBtn.disabled = false;
-        dodgeBtn.disabled = false;
       } else {
         dockWait.classList.remove('hidden');
         $('dock-wait-text').textContent = alreadyActed
-          ? (me.blockState.quality === 'dodged' ? 'Dodged! Waiting for strike...' : 'Braced! Waiting for strike...')
+          ? (me.blockState.quality === 'counter'
+              ? 'Counter ready!'
+              : me.blockState.quality === 'full'
+                ? 'Full Block locked!'
+                : 'Braced! Waiting for strike...')
           : 'Enemy attacking ally...';
       }
     } else if (me.actionCmd) {
@@ -838,15 +848,6 @@
     send({ type: 'block_input', clientProgress: p });
   }
 
-  function triggerDodgeInput() {
-    if (!state || state.phase !== 'combat') return;
-    const atk = state.enemy?.attack;
-    if (!atk) return;
-    window.AudioFX.unlock();
-    const p = Math.max(0, Math.min(1, (nowServer() - atk.startedAt) / atk.durationMs));
-    send({ type: 'dodge_input', clientProgress: p });
-  }
-
   // ===== ANIMATION LOOP =====
 
   function loop(nowPerf) {
@@ -1033,13 +1034,6 @@
       e.stopPropagation();
       triggerBlockInput();
     });
-    const dodgeBtn = $('btn-dodge');
-    if (dodgeBtn) {
-      dodgeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        triggerDodgeInput();
-      });
-    }
 
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
@@ -1047,9 +1041,7 @@
       if (e.code === 'Space') {
         e.preventDefault();
         triggerPrimaryTimingInput();
-      } else if (e.key === 'd' || e.key === 'D' || e.key === 'Shift') {
-        triggerDodgeInput();
-      } else if (e.key === 'b' || e.key === 'B' || e.key === 'g' || e.key === 'G') {
+      } else if (e.key === 'b' || e.key === 'B' || e.key === 'g' || e.key === 'G' || e.key === 'Shift') {
         triggerBlockInput();
       } else if (e.key === 'a' || e.key === 'A') {
         triggerPrimaryTimingInput();

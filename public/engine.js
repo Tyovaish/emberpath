@@ -871,11 +871,7 @@ class GameRoom {
         break;
       }
       case 'block_input': {
-        this.handleBlockInput(p, msg.clientProgress, 'block');
-        break;
-      }
-      case 'dodge_input': {
-        this.handleBlockInput(p, msg.clientProgress, 'dodge');
+        this.handleBlockInput(p, msg.clientProgress);
         break;
       }
       case 'equip_item': {
@@ -1232,13 +1228,15 @@ class GameRoom {
       targetIds,
       startedAt: now,
       durationMs,
-      // Standard Block zone vs Extended Dodge gold zone
+      // 3-tier Block zones: 50% reduction -> Full Block (0 dmg) -> Counter sliver (0 dmg + counterattack)
+      halfStart: 0.46,
+      halfEnd: 0.90,
+      fullStart: 0.62,
+      fullEnd: 0.82,
+      counterStart: 0.69,
+      counterEnd: 0.75,
       flashStart: 0.62,
-      flashEnd: 0.84,
-      blockStart: 0.62,
-      blockEnd: 0.84,
-      dodgeStart: 0.44,
-      dodgeEnd: 0.90,
+      flashEnd: 0.82,
       mult: isHeavy ? e.castMult : 1.0,
     };
     this.emitEvent({
@@ -1605,10 +1603,10 @@ class GameRoom {
 
   // ===== STICK OF TRUTH ACTIVE BLOCK / PARRY =====
 
-  handleBlockInput(player, clientProgress, mode = 'block') {
+  handleBlockInput(player, clientProgress) {
     if (this.phase !== 'combat' || !this.enemy || !player.alive) return;
 
-    // During your OWN turn (no enemy attack active), pressing Block performs GUARD (shield + mana + ends turn)
+    // During your OWN turn (no enemy attack active), pressing Guard gives shield + mana + ends turn
     if (!this.enemy.attack) {
       if (this.turnPhase === 'player' && this.turnActorId === player.id && !player.actionCmd) {
         const sh = Math.round(player.stats.def * 2.1 + 26);
@@ -1639,48 +1637,42 @@ class GameRoom {
       ? clamp(clientProgress, 0, 1)
       : serverProg;
 
+    const cStart = atk.counterStart ?? 0.69;
+    const cEnd = atk.counterEnd ?? 0.75;
+    const fStart = atk.fullStart ?? 0.62;
+    const fEnd = atk.fullEnd ?? 0.82;
+    const hStart = atk.halfStart ?? 0.46;
+    const hEnd = atk.halfEnd ?? 0.90;
+
     let quality = 'miss';
-    if (mode === 'dodge') {
-      const dStart = atk.dodgeStart ?? 0.44;
-      const dEnd = atk.dodgeEnd ?? 0.90;
-      if (prog >= dStart && prog <= dEnd) {
-        quality = 'dodged';
-        player.blocks += 1;
-        player.mana = clamp(player.mana + 10, 0, player.maxMana);
-        player.anim = { kind: 'block_good', ts: now, element: 'cryo' };
-        this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
-      } else {
-        quality = 'early';
-        player.anim = { kind: 'block_early', ts: now };
-        this.emitEvent({ kind: 'sound', sound: 'whiff', playerId: player.id });
-      }
+    if (prog >= cStart && prog <= cEnd) {
+      quality = 'counter';
+      player.blocks += 1;
+      player.mana = clamp(player.mana + 18, 0, player.maxMana);
+      player.anim = { kind: 'block_perfect', ts: now, element: 'volt' };
+      this.emitEvent({ kind: 'sound', sound: 'parry', playerId: player.id });
+    } else if (prog >= fStart && prog <= fEnd) {
+      quality = 'full';
+      player.blocks += 1;
+      player.mana = clamp(player.mana + 12, 0, player.maxMana);
+      player.anim = { kind: 'block_perfect', ts: now, element: 'astral' };
+      this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
+    } else if (prog >= hStart && prog <= hEnd) {
+      quality = 'half';
+      player.mana = clamp(player.mana + 6, 0, player.maxMana);
+      player.anim = { kind: 'block_good', ts: now, element: 'terra' };
+      this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
     } else {
-      const bStart = atk.blockStart ?? atk.flashStart ?? 0.62;
-      const bEnd = atk.blockEnd ?? atk.flashEnd ?? 0.84;
-      if (prog >= bStart && prog <= bEnd) {
-        quality = 'perfect';
-        player.blocks += 1;
-        player.mana = clamp(player.mana + 16, 0, player.maxMana);
-        player.anim = { kind: 'block_perfect', ts: now, element: 'astral' };
-        this.emitEvent({ kind: 'sound', sound: 'parry', playerId: player.id });
-      } else if (prog >= bStart - 0.12 && prog <= bEnd + 0.08) {
-        quality = 'good';
-        player.mana = clamp(player.mana + 8, 0, player.maxMana);
-        player.anim = { kind: 'block_good', ts: now, element: 'terra' };
-        this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
-      } else {
-        quality = 'early';
-        player.anim = { kind: 'block_early', ts: now };
-        this.emitEvent({ kind: 'sound', sound: 'whiff', playerId: player.id });
-      }
+      quality = 'early';
+      player.anim = { kind: 'block_early', ts: now };
+      this.emitEvent({ kind: 'sound', sound: 'whiff', playerId: player.id });
     }
 
-    player.blockState = { attackId: atk.id, quality, mode, ts: now };
+    player.blockState = { attackId: atk.id, quality, ts: now };
     this.emitEvent({
       kind: 'block_feedback',
       playerId: player.id,
       quality,
-      mode,
     });
     this.broadcast();
   }
@@ -1702,23 +1694,46 @@ class GameRoom {
         blockQuality = p.blockState.quality;
       } else if (p.isBot) {
         const r = Math.random();
-        blockQuality = r < 0.3 ? 'perfect' : (r < 0.68 ? 'dodged' : 'none');
+        blockQuality = r < 0.2 ? 'counter' : (r < 0.5 ? 'full' : (r < 0.78 ? 'half' : 'none'));
       }
 
-      if (blockQuality === 'dodged') {
+      if (blockQuality === 'counter') {
         this.emitEvent({
           kind: 'combat_text',
           target: p.id,
-          text: 'DODGED!',
-          sub: 'EVADED 100%',
-          color: '#38bdf8',
+          text: 'BLOCKED 0',
+          sub: 'COUNTER!',
+          color: '#fef08a',
+        });
+        if (e.hp > 0 && p.alive) {
+          const counterDmg = Math.max(8, Math.round(p.stats.atk * 0.85 * (1 + p.stats.parryBonus / 100)));
+          e.hp = Math.max(0, e.hp - counterDmg);
+          p.totalDamage += counterDmg;
+          this.emitEvent({
+            kind: 'combat_text',
+            target: 'enemy',
+            text: `${counterDmg}`,
+            sub: 'COUNTER!',
+            color: '#fbbf24',
+            element: 'volt',
+          });
+        }
+        continue;
+      }
+
+      if (blockQuality === 'full') {
+        this.emitEvent({
+          kind: 'combat_text',
+          target: p.id,
+          text: '0',
+          sub: 'FULL BLOCK!',
+          color: '#fbbf24',
         });
         continue;
       }
 
       let raw = e.atk * atk.mult * (atk.isAoe ? 0.72 : 1.0);
-      if (blockQuality === 'perfect') raw *= 0.15;
-      else if (blockQuality === 'good') raw *= 0.35;
+      if (blockQuality === 'half') raw *= 0.5;
 
       const mit = 100 / (100 + p.stats.def * 2.4);
       let dmg = Math.max(1, Math.round(raw * mit));
@@ -1735,33 +1750,13 @@ class GameRoom {
         p.actionCmd = null;
       }
 
-      const subText = blockQuality === 'perfect'
-        ? 'PERFECT BLOCK!'
-        : blockQuality === 'good'
-          ? 'BLOCKED!'
-          : '';
       this.emitEvent({
         kind: 'combat_text',
         target: p.id,
         text: dmg > 0 ? `-${dmg}` : 'BLOCKED',
-        sub: subText,
-        color: blockQuality === 'perfect' ? '#fbbf24' : (blockQuality === 'good' ? '#7dd3fc' : '#f87171'),
+        sub: blockQuality === 'half' ? '50% BLOCK' : '',
+        color: blockQuality === 'half' ? '#7dd3fc' : '#f87171',
       });
-
-      // Stick of Truth style Counterattack on Perfect Block!
-      if (blockQuality === 'perfect' && e.hp > 0 && p.alive) {
-        const counterDmg = Math.max(6, Math.round(p.stats.atk * 0.75 * (1 + p.stats.parryBonus / 100)));
-        e.hp = Math.max(0, e.hp - counterDmg);
-        p.totalDamage += counterDmg;
-        this.emitEvent({
-          kind: 'combat_text',
-          target: 'enemy',
-          text: `${counterDmg}`,
-          sub: 'COUNTER!',
-          color: '#fbbf24',
-          element: 'volt',
-        });
-      }
     }
 
     if (e.hp <= 0) {
