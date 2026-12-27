@@ -1399,16 +1399,31 @@ class GameRoom {
     const fullSpread = isFrozen ? 0.125 : 0.062;
     const perfSpread = isFrozen ? 0.044 : 0.021;
 
+    const halfStart = clamp(center - halfSpread, 0.08, 0.86);
+    const halfEnd = clamp(center + halfSpread, 0.16, 0.94);
+
+    // Place Full Block (gold) at a varied spot INSIDE the 50% range
+    const fullMin = halfStart + 0.012;
+    const fullMax = Math.max(fullMin, halfEnd - 0.012 - fullSpread * 2);
+    const fullStart = fullMin + Math.random() * (fullMax - fullMin);
+    const fullEnd = Math.min(halfEnd - 0.008, fullStart + fullSpread * 2);
+
+    // Place Counter/Perfect (white sliver) at a varied spot INSIDE the Full Block range
+    const perfMin = fullStart + 0.008;
+    const perfMax = Math.max(perfMin, fullEnd - 0.008 - perfSpread * 2);
+    const counterStart = perfMin + Math.random() * (perfMax - perfMin);
+    const counterEnd = Math.min(fullEnd - 0.005, counterStart + perfSpread * 2);
+
     const baseMs = isFrozen ? 1820 : (isHeavy ? 1160 : 1260);
     const row = this.currentNode?.row || 0;
     const speedScale = 1 - Math.min(0.18, row * 0.025) - (e.tier === 'boss' ? 0.06 : (e.tier === 'elite' ? 0.03 : 0));
     const dur = Math.max(isFrozen ? 1320 : 880, Math.round((hitIndex === 0 ? baseMs + 140 : baseMs) * speedScale));
     const hitMult = mult / Math.max(1, totalHits * 0.76);
 
-    // Moving center on heavy / elite / boss / later hits!
-    const shouldMove = !isFrozen && (isHeavy || e.tier !== 'normal' || hitIndex > 0 || Math.random() < 0.4);
-    const shiftAmp = shouldMove ? (e.tier === 'boss' ? 0.13 : (isHeavy ? 0.105 : 0.075)) : 0;
-    const shiftFreq = shouldMove ? (e.tier === 'boss' ? 1.45 : (isHeavy ? 1.15 : 0.85)) : 0;
+    // Only the BOSS has a live moving/sliding block bar!
+    const shouldMove = !isFrozen && e.tier === 'boss';
+    const shiftAmp = shouldMove ? 0.12 : 0;
+    const shiftFreq = shouldMove ? (isHeavy ? 1.35 : 1.05) : 0;
     const shiftPhase = Math.random() * Math.PI * 2;
 
     return {
@@ -1423,14 +1438,14 @@ class GameRoom {
       totalHits,
       startedAt: now,
       durationMs: dur,
-      halfStart: clamp(center - halfSpread, 0.08, 0.86),
-      halfEnd: clamp(center + halfSpread, 0.16, 0.94),
-      fullStart: clamp(center - fullSpread, 0.10, 0.86),
-      fullEnd: clamp(center + fullSpread, 0.16, 0.92),
-      counterStart: clamp(center - perfSpread, 0.12, 0.88),
-      counterEnd: clamp(center + perfSpread, 0.15, 0.91),
-      flashStart: clamp(center - fullSpread, 0.10, 0.86),
-      flashEnd: clamp(center + fullSpread, 0.16, 0.92),
+      halfStart,
+      halfEnd,
+      fullStart,
+      fullEnd,
+      counterStart,
+      counterEnd,
+      flashStart: fullStart,
+      flashEnd: fullEnd,
       shiftAmp,
       shiftFreq,
       shiftPhase,
