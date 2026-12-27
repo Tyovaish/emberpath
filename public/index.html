@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Emberpath — Action-Timing Co-op RPG</title>
+  <meta name="description" content="Multiplayer action-timing RPG combining Stick of Truth timed strikes & parries, AQW elemental combat, Slay the Spire branching maps, and randomized weapon & armor loot." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23191410'/%3E%3Cpath d='M32 8c6 12 18 18 18 32a18 18 0 1 1-36 0c0-8 4-14 8-19 0 6 4 9 7 9-1-8 0-15 3-22z' fill='%23f97316'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+  <meta name="theme-color" content="#191410" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Emberpath" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD Bar (shown once in a room) -->
+    <header id="top-bar" class="top-bar hidden">
+      <div class="top-left">
+        <span class="brand-mini">EMBERPATH</span>
+        <div class="room-pill" id="room-code-btn" title="Click to copy room code">
+          <span class="room-label">ROOM</span>
+          <span class="room-code" id="room-code-text">----</span>
+          <span class="copy-hint">COPY</span>
+        </div>
+        <div class="biome-tag" id="biome-tag">Ashwood Ruins · Floor 1</div>
+      </div>
+
+      <div class="top-right">
+        <div class="shard-pill" title="Ember Shards for tempering & reforging gear">
+          <span class="shard-icon">◈</span>
+          <span id="shard-count">35</span>
+        </div>
+        <button id="btn-install" class="hud-btn hidden" type="button" title="Install Emberpath as an App">
+          ⬇ Install
+        </button>
+        <button id="btn-gear" class="hud-btn" type="button">
+          <span>⚔</span> Gear <span class="badge-dot hidden" id="loot-badge"></span>
+        </button>
+        <button id="btn-guide" class="hud-btn" type="button" title="Elemental Reactions & Controls">
+          ? Guide
+        </button>
+        <button id="btn-mute" class="hud-btn icon-only" type="button" title="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- LOBBY / TITLE SCREEN -->
+    <main id="screen-lobby" class="screen screen-lobby">
+      <div class="lobby-backdrop"></div>
+      <div class="lobby-content">
+        <div class="lobby-header">
+          <p class="eyebrow">CO-OP ACTION-TIMING RPG</p>
+          <h1 class="game-title">EMBERPATH</h1>
+          <p class="game-subtitle">
+            Timed weapon-flash strikes &amp; active parries · Elemental combo reactions · Branching spire paths · Randomized loot
+          </p>
+        </div>
+
+        <section id="lobby-setup" class="parchment-panel lobby-panel">
+          <div class="form-row">
+            <label for="input-name">Hero Name</label>
+            <input id="input-name" type="text" maxlength="18" placeholder="Enter your name" value="Aria" autocomplete="off" />
+          </div>
+
+          <div class="class-section">
+            <span class="section-label">Choose Your Class</span>
+            <div class="class-grid" id="class-grid">
+              <button class="class-card active" data-class="bladecaster" type="button">
+                <div class="class-card-head">
+                  <span class="class-gem" style="background:#f97316"></span>
+                  <strong>Bladecaster</strong>
+                  <span class="class-role">Duelist</span>
+                </div>
+                <p>Swift weapon-flash blades &amp; double-strike frost combos.</p>
+                <div class="class-elements">
+                  <span>🔥</span><span>❄</span><span>⚡</span><span>✦</span>
+                </div>
+              </button>
+              <button class="class-card" data-class="stormweaver" type="button">
+                <div class="class-card-head">
+                  <span class="class-gem" style="background:#38bdf8"></span>
+                  <strong>Stormweaver</strong>
+                  <span class="class-role">Mage</span>
+                </div>
+                <p>Overcharged elemental bursts &amp; chain reaction mastery.</p>
+                <div class="class-elements">
+                  <span>🔥</span><span>⚡</span><span>❄</span><span>✦</span>
+                </div>
+              </button>
+              <button class="class-card" data-class="ironwarden" type="button">
+                <div class="class-card-head">
+                  <span class="class-gem" style="background:#84cc16"></span>
+                  <strong>Ironwarden</strong>
+                  <span class="class-role">Vanguard</span>
+                </div>
+                <p>Heavy cast-breaking slams, parries, &amp; party shields.</p>
+                <div class="class-elements">
+                  <span>◆</span><span>🔥</span><span>❄</span><span>⚡</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="companion-row">
+            <div>
+              <span class="section-label">AI Party Companions</span>
+              <span class="muted-note">Fill empty slots so you can co-op immediately — real friends can join anytime!</span>
+            </div>
+            <div class="stepper" id="companion-stepper">
+              <button type="button" data-count="0">Solo</button>
+              <button type="button" data-count="1">+1</button>
+              <button type="button" data-count="2" class="active">+2</button>
+              <button type="button" data-count="3">+3</button>
+            </div>
+          </div>
+
+          <div class="lobby-actions">
+            <button id="btn-create-room" class="btn-primary btn-large" type="button">Create Party &amp; Enter Spire</button>
+            <div class="join-divider"><span>OR JOIN A FRIEND</span></div>
+            <div class="join-row">
+              <input id="input-room-code" type="text" maxlength="4" placeholder="CODE" autocomplete="off" />
+              <button id="btn-join-room" class="btn-secondary" type="button">Join Room</button>
+            </div>
+            <p id="lobby-error" class="error-text hidden"></p>
+          </div>
+        </section>
+
+        <!-- In-room waiting lobby (optional when joining a friend) -->
+        <section id="lobby-room-wait" class="parchment-panel lobby-panel hidden">
+          <div class="wait-header">
+            <div>
+              <span class="section-label">PARTY GATHERED</span>
+              <h2 class="wait-code">Room <span id="wait-code-text">----</span></h2>
+            </div>
+            <button id="btn-copy-wait" class="btn-secondary" type="button">Copy Invite Code</button>
+          </div>
+          <div id="wait-party-list" class="wait-party-list"></div>
+          <div class="wait-actions">
+            <button id="btn-start-run" class="btn-primary btn-large" type="button">Begin the Ascent</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- BRANCHING SPIRE MAP SCREEN -->
+    <main id="screen-map" class="screen screen-map hidden">
+      <div class="map-header">
+        <div>
+          <h2 class="map-title">Choose Your Path</h2>
+          <p class="map-subtitle" id="map-subtitle">Select an illuminated node to advance up the Spire. Friends vote together!</p>
+        </div>
+        <div id="vote-timer-pill" class="vote-pill hidden">Advancing in <span id="vote-countdown">10</span>s</div>
+      </div>
+
+      <div class="map-board" id="map-board">
+        <svg id="map-lines" class="map-lines" viewBox="0 0 1000 520" preserveAspectRatio="none"></svg>
+        <div id="map-nodes" class="map-nodes"></div>
+      </div>
+
+      <div class="map-footer">
+        <div class="map-legend">
+          <span><b class="leg-dot monster">⚔</b> Monster</span>
+          <span><b class="leg-dot elite">☠</b> Elite</span>
+          <span><b class="leg-dot campfire">🔥</b> Camp &amp; Forge</span>
+          <span><b class="leg-dot treasure">💎</b> Treasure</span>
+          <span><b class="leg-dot event">❓</b> Event</span>
+          <span><b class="leg-dot boss">👑</b> Spire Boss</span>
+        </div>
+        <div class="party-mini-strip" id="map-party-strip"></div>
+      </div>
+    </main>
+
+    <!-- COMBAT ARENA SCREEN (AQW + STICK OF TRUTH) -->
+    <main id="screen-combat" class="screen screen-combat hidden">
+      <!-- Enemy Top Plate -->
+      <div class="enemy-hud" id="enemy-hud">
+        <div class="enemy-name-row">
+          <span class="enemy-tier-tag" id="enemy-tier-tag">FOE</span>
+          <h2 id="enemy-name">Mossbound Sentinel</h2>
+          <div class="weak-badge" id="enemy-weak-badge">
+            <span>WEAK</span>
+            <strong id="enemy-weak-text">🔥 PYRO</strong>
+          </div>
+          <div class="aura-badge hidden" id="enemy-aura-badge"></div>
+        </div>
+        <div class="hp-bar-track enemy-hp-track">
+          <div class="hp-bar-fill enemy-hp-fill" id="enemy-hp-fill"></div>
+          <span class="hp-bar-label" id="enemy-hp-text">380 / 380</span>
+        </div>
+        <div class="enemy-status-row" id="enemy-status-row"></div>
+        <div class="enemy-cast-wrap hidden" id="enemy-cast-wrap">
+          <div class="enemy-cast-head">
+            <span id="enemy-cast-name">Quake Fist</span>
+            <span class="parry-hint">BLOCK ON GOLD GLINT [SPACE / B]</span>
+          </div>
+          <div class="enemy-cast-track">
+            <div class="enemy-cast-zone" id="enemy-cast-zone"></div>
+            <div class="enemy-cast-fill" id="enemy-cast-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full-bleed Canvas Stage -->
+      <div class="arena-wrap" id="arena-wrap">
+        <canvas id="battle-canvas"></canvas>
+        <div id="callout-banner" class="callout-banner hidden">
+          <div id="callout-text">BREAK!</div>
+          <span id="callout-sub">STAGGERED +45% DMG</span>
+        </div>
+        <!-- Compact stick-of-truth center/lower timing bar overlay (tap anywhere or here!) -->
+        <div id="timing-widget" class="timing-widget hidden" role="button" tabindex="0">
+          <div class="timing-head">
+            <span class="timing-skill" id="timing-skill">Ember Slash</span>
+            <span class="timing-prompt" id="timing-prompt">TAP on glint!</span>
+          </div>
+          <div class="timing-track" id="timing-track">
+            <div class="timing-sweet" id="timing-sweet"></div>
+            <div class="timing-sweet second hidden" id="timing-sweet-2"></div>
+            <div class="timing-fill hidden" id="timing-fill"></div>
+            <div class="timing-cursor" id="timing-cursor"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom AQW-style Action Dock -->
+      <footer class="combat-dock">
+        <div class="party-cards" id="combat-party-cards"></div>
+
+        <div class="action-bar-wrap">
+          <button id="btn-strike" class="skill-btn strike-btn" type="button" title="Basic timed weapon strike (A or Click)">
+            <span class="key-cap">A</span>
+            <span class="skill-icon">⚔</span>
+            <span class="skill-name">Strike</span>
+            <span class="skill-meta">+Mana</span>
+          </button>
+
+          <div id="skill-buttons" class="skill-buttons"></div>
+
+          <button id="btn-block" class="skill-btn block-btn" type="button" title="Active Parry / Block enemy attacks (B or Space on glint)">
+            <span class="key-cap">B</span>
+            <span class="skill-icon">🛡</span>
+            <span class="skill-name">Block</span>
+            <span class="skill-meta">Parry</span>
+          </button>
+        </div>
+
+        <div class="combat-hint">
+          Tap <kbd>SPACE</kbd> or click the arena on the <strong>gold glint</strong> for <strong>PERFECT</strong> strikes &amp; blocks!
+        </div>
+      </footer>
+    </main>
+
+    <!-- LOOT DROP MODAL / SCREEN -->
+    <section id="screen-loot" class="screen screen-overlay hidden">
+      <div class="parchment-panel modal-panel">
+        <div class="modal-head">
+          <p class="eyebrow">VICTORY</p>
+          <h2>Spoils of Battle</h2>
+          <p class="muted-note" id="loot-shards-note">Earned +22 Ember Shards</p>
+        </div>
+        <div class="loot-grid" id="loot-drop-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-loot-gear" class="btn-secondary" type="button">Open Gear Vault</button>
+          <button id="btn-loot-continue" class="btn-primary" type="button">Return to Spire Map →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAMPFIRE & FORGE SCREEN -->
+    <section id="screen-campfire" class="screen screen-overlay hidden">
+      <div class="parchment-panel modal-panel">
+        <div class="modal-head">
+          <p class="eyebrow">CAMPFIRE &amp; FORGE</p>
+          <h2>Rest by the Embers</h2>
+          <p class="muted-note">Choose one free boon before ascending higher.</p>
+        </div>
+        <div class="choice-grid" id="camp-choices">
+          <button class="choice-card" data-camp="rest" type="button">
+            <span class="choice-icon">🔥</span>
+            <strong>Rest &amp; Mend</strong>
+            <p>Restore 50% of your Max HP (and soothe companions).</p>
+          </button>
+          <button class="choice-card" data-camp="temper_weapon" type="button">
+            <span class="choice-icon">⚒</span>
+            <strong>Temper Weapon</strong>
+            <p>Permanently boost equipped weapon ATK +15%.</p>
+          </button>
+          <button class="choice-card" data-camp="temper_armor" type="button">
+            <span class="choice-icon">🛡</span>
+            <strong>Reinforce Armor</strong>
+            <p>Permanently boost equipped armor HP &amp; DEF +14%.</p>
+          </button>
+          <button class="choice-card" data-camp="reforge_weapon" type="button">
+            <span class="choice-icon">✦</span>
+            <strong>Reforge Weapon</strong>
+            <p>Reroll your weapon's element &amp; all bonus affixes.</p>
+          </button>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-camp-skip" class="btn-secondary" type="button">Return to Map</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TREASURE SCREEN -->
+    <section id="screen-treasure" class="screen screen-overlay hidden">
+      <div class="parchment-panel modal-panel">
+        <div class="modal-head">
+          <p class="eyebrow">TREASURE CACHE</p>
+          <h2>Claim One Relic</h2>
+          <p class="muted-note">Each chest rolls randomized rarity, element, and combat affixes.</p>
+        </div>
+        <div class="loot-grid" id="treasure-grid"></div>
+      </div>
+    </section>
+
+    <!-- EVENT SCREEN -->
+    <section id="screen-event" class="screen screen-overlay hidden">
+      <div class="parchment-panel modal-panel">
+        <div class="modal-head">
+          <p class="eyebrow">ENCOUNTER</p>
+          <h2 id="event-title">The Whispering Anvil</h2>
+          <p id="event-desc" class="muted-note"></p>
+        </div>
+        <div class="event-choices" id="event-choices"></div>
+      </div>
+    </section>
+
+    <!-- VICTORY / DEFEAT SCREEN -->
+    <section id="screen-end" class="screen screen-overlay hidden">
+      <div class="parchment-panel modal-panel end-panel">
+        <div class="modal-head">
+          <p class="eyebrow" id="end-eyebrow">SPIRE CONQUERED</p>
+          <h2 id="end-title">Victory!</h2>
+          <p class="muted-note" id="end-sub"></p>
+        </div>
+        <div id="end-stats" class="end-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-play-again" class="btn-primary btn-large" type="button">Start New Ascent</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- GEAR / INVENTORY DRAWER -->
+    <aside id="gear-modal" class="drawer-overlay hidden">
+      <div class="gear-drawer">
+        <div class="drawer-head">
+          <div>
+            <span class="eyebrow">ARMORY &amp; LOADOUT</span>
+            <h2>Gear Vault</h2>
+          </div>
+          <button id="btn-close-gear" class="hud-btn" type="button">✕ Close</button>
+        </div>
+
+        <div class="stats-summary" id="gear-stats-summary"></div>
+
+        <div class="equipped-grid">
+          <div class="equip-slot-wrap">
+            <span class="section-label">Equipped Weapon</span>
+            <div id="equipped-weapon-card"></div>
+            <div class="slot-actions">
+              <button class="btn-mini" id="btn-temper-weapon" type="button">Temper (28◈)</button>
+              <button class="btn-mini" id="btn-reforge-weapon" type="button">Reforge (22◈)</button>
+            </div>
+          </div>
+          <div class="equip-slot-wrap">
+            <span class="section-label">Equipped Armor</span>
+            <div id="equipped-armor-card"></div>
+            <div class="slot-actions">
+              <button class="btn-mini" id="btn-temper-armor" type="button">Temper (28◈)</button>
+              <button class="btn-mini" id="btn-reforge-armor" type="button">Reforge (22◈)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="backpack-section">
+          <span class="section-label">Backpack (<span id="inv-count">0</span>/24)</span>
+          <div id="inventory-grid" class="inventory-grid"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- GUIDE / REACTIONS MODAL -->
+    <aside id="guide-modal" class="drawer-overlay hidden">
+      <div class="gear-drawer guide-drawer">
+        <div class="drawer-head">
+          <div>
+            <span class="eyebrow">FIELD MANUAL</span>
+            <h2>Timing &amp; Elemental Reactions</h2>
+          </div>
+          <button id="btn-close-guide" class="hud-btn" type="button">✕ Close</button>
+        </div>
+        <div class="guide-body">
+          <h3>Stick of Truth Action Commands</h3>
+          <ul>
+            <li><strong>Weapon Flash (1 / Strike):</strong> Tap <kbd>SPACE</kbd> or click right as the brass ring closes onto the <strong>golden glint</strong> for a <strong>PERFECT!</strong> strike.</li>
+            <li><strong>Double Rhythm (2/3):</strong> Two successive rings — tap cleanly on both glints!</li>
+            <li><strong>Gold Slider (Interrupt):</strong> Stop the sweeping needle inside the gold zone to break enemy casts &amp; stagger them!</li>
+            <li><strong>Rapid Charge (4):</strong> Mash <kbd>SPACE</kbd> or click furiously to overcharge your finisher!</li>
+            <li><strong>Active Block / Parry (B / SPACE):</strong> When a foe winds up and flashes gold, tap <kbd>SPACE</kbd> or <kbd>B</kbd> to cut damage by 75%, gain +18 Mana, &amp; launch a <strong>COUNTER!</strong></li>
+          </ul>
+          <h3>Elemental Combo Reactions</h3>
+          <div class="reaction-list">
+            <div><strong style="color:#fdba74">🔥 Pyro + ❄ Cryo → MELT</strong><span>Massive 1.9× steam burst damage.</span></div>
+            <div><strong style="color:#7dd3fc">❄ Cryo + ⚡ Volt → SHATTER</strong><span>Armor Break: +30% incoming damage for 6s.</span></div>
+            <div><strong style="color:#fde047">🔥 Pyro + ⚡ Volt → OVERLOAD</strong><span>Shockwave burst + 1.4s enemy stun.</span></div>
+            <div><strong style="color:#bef264">◆ Terra + Any → CRYSTALIZE</strong><span>Generates a party-wide elemental shield.</span></div>
+            <div><strong style="color:#fda4af">✦ Astral + Any → AETHER ECHO</strong><span>Bonus echo strike + refunds 18 Mana.</span></div>
+          </div>
+          <h3>Loot Affixes Matter</h3>
+          <p class="muted-note">Items roll bonus <strong>Timing Window (+ms)</strong> to widen your golden glint sweet spot, <strong>Elemental Dmg %</strong>, <strong>Break Bonus %</strong>, <strong>Cooldown Haste</strong>, and <strong>Lifesteal</strong> — and visibly change your hero's weapon &amp; armor on stage!</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+  </div>
+
+  <script src="./audio.js"></script>
+  <script src="./engine.js"></script>
+  <script src="./sprites.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
