@@ -77,8 +77,6 @@ const CLASSES = {
     starterArmorStyle: 'brigandine',
     skills: [
       { id: 'ember_brand', key: '1', name: 'Ember Brand', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.55, type: 'damage', inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Inflicts Burn (DoT for 3 enemy turns).' },
-      { id: 'frost_snare', key: '2', name: 'Frost Snare', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.65, type: 'damage', inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block!).' },
-      { id: 'mend_pulse', key: '3', name: 'Mend Pulse', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 3.1, icon: '✚', desc: '1 AP · Select an ally to heal!' },
     ],
   },
   bladecaster: {
@@ -1267,9 +1265,15 @@ class GameRoom {
       if (!Array.isArray(player.customSkills) || player.customSkills.length === 0) {
         player.customSkills = this.getPlayerSkills(player).map((s) => ({ ...s }));
       }
-      const targetSlot = clamp(typeof slotIndex === 'number' ? slotIndex : (found.replaceSlot ?? 0), 0, 2);
-      player.customSkills[targetSlot] = { ...found.skill, key: String(targetSlot + 1) };
-      this.sendTo(player.id, { type: 'toast', text: `Unlocked ${found.name} (Slot ${targetSlot + 1})!` });
+      if (player.customSkills.length < 3) {
+        const nextIdx = player.customSkills.length;
+        player.customSkills.push({ ...found.skill, key: String(nextIdx + 1) });
+        this.sendTo(player.id, { type: 'toast', text: `Unlocked ${found.name} (Slot ${nextIdx + 1})!` });
+      } else {
+        const targetSlot = clamp(typeof slotIndex === 'number' ? slotIndex : (found.replaceSlot ?? 0), 0, 2);
+        player.customSkills[targetSlot] = { ...found.skill, key: String(targetSlot + 1) };
+        this.sendTo(player.id, { type: 'toast', text: `Unlocked ${found.name} (Slot ${targetSlot + 1})!` });
+      }
     }
     this.emitEvent({ kind: 'sound', sound: 'loot_fanfare', playerId: player.id });
     this.broadcast();

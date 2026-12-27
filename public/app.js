@@ -630,7 +630,20 @@
       ? me.skills
       : (meta.classes[me.classId]?.skills || []);
     if (mySkills.length > 0) {
-      $('skill-buttons').innerHTML = mySkills.map((s, idx) => {
+      const slotHtml = [];
+      for (let idx = 0; idx < 3; idx++) {
+        const s = mySkills[idx];
+        if (!s) {
+          slotHtml.push(`
+            <button type="button" class="skill-btn empty-slot" disabled title="Unlock a skill in the Talent Tree">
+              <span class="key-cap">${idx + 1}</span>
+              <span class="skill-icon">✦</span>
+              <span class="skill-name">Slot ${idx + 1}</span>
+              <span class="skill-meta">Unlock in Tree</span>
+            </button>
+          `);
+          continue;
+        }
         const em = elemMeta(s.element);
         const reqLvl = s.unlockLevel || 1;
         const locked = (me.level || 1) < reqLvl;
@@ -653,7 +666,7 @@
         const disabled = locked || !me.alive || !isMyTurn || turnsLeft > 0 || noAp;
         const costText = isAllAp ? 'ALL AP' : `${cost} AP`;
         const metaText = locked ? `LV ${reqLvl}` : `${costText}${aoeTag}${statusTag}${doubleTag}`;
-        return `
+        slotHtml.push(`
           <button type="button" class="skill-btn ${isWeak ? 'weak-match' : ''} ${locked ? 'locked' : ''}" data-skill="${s.id}" ${disabled ? 'disabled' : ''} title="${locked ? `Unlocks at Level ${reqLvl}` : s.desc}">
             <span class="key-cap">${s.key || (idx + 1)}</span>
             <span class="skill-elem-dot" style="background:${em.color};box-shadow:0 0 8px ${em.color}"></span>
@@ -662,8 +675,9 @@
             <span class="skill-meta">${metaText}</span>
             ${!locked && turnsLeft > 0 ? `<div class="cd-overlay">${turnsLeft}T</div>` : ''}
           </button>
-        `;
-      }).join('');
+        `);
+      }
+      $('skill-buttons').innerHTML = slotHtml.join('');
 
       $('skill-buttons').querySelectorAll('button[data-skill]').forEach((btn) => {
         btn.addEventListener('click', (ev) => {
@@ -1314,32 +1328,52 @@
       lastTreeSig = sig;
       if (spPill) spPill.textContent = `${sp} SP`;
 
+      const branchOrder = ['pyro', 'cryo', 'volt', 'terra', 'astral'];
+      const nodeById = {};
+      branchOrder.forEach((elKey) => {
+        (tree[elKey] || []).forEach((n) => {
+          nodeById[n.id] = n;
+        });
+      });
+
       const renderNode = (n) => {
         if (!n) return '';
+        const cost = n.cost || 1;
         const isUnlocked = unlocked.has(n.id);
         const reqMet = (!n.requires && !n.requiresAny)
           || (n.requires && unlocked.has(n.requires))
           || (Array.isArray(n.requiresAny) && n.requiresAny.some((id) => unlocked.has(id)));
         const isEquipped = n.kind === 'skill' && n.skill && equippedIds.has(n.skill.id);
-        const canBuy = !isUnlocked && reqMet && sp >= (n.cost || 1);
+        const canBuy = !isUnlocked && reqMet && sp >= cost;
         const cls = isUnlocked ? 'unlocked' : (canBuy ? 'available' : 'locked');
         const kindLabel = n.tier === 3 ? 'CAPSTONE' : (n.kind === 'skill' ? 'SKILL' : 'PASSIVE');
         const badge = isUnlocked
-          ? (isEquipped ? 'EQUIPPED' : (n.kind === 'skill' ? 'TAP TO EQUIP' : 'ACTIVE'))
-          : (reqMet ? `${n.cost || 1} SP` : 'LOCKED');
+          ? (isEquipped ? '✓ EQUIPPED' : (n.kind === 'skill' ? '✓ UNLOCKED · EQUIP' : '✓ UNLOCKED'))
+          : (reqMet ? (sp >= cost ? `${cost} SP` : `Need ${cost} SP`) : 'LOCKED');
+
+        let reqText = '';
+        if (!isUnlocked && !reqMet) {
+          if (n.requires) {
+            reqText = nodeById[n.requires]?.name || n.requires;
+          } else if (Array.isArray(n.requiresAny) && n.requiresAny.length > 0) {
+            reqText = n.requiresAny.map((id) => nodeById[id]?.name || id).join(' OR ');
+          }
+        }
+
         return `
           <button type="button" class="tree-node ${cls}" data-tree-node="${n.id}" data-tree-slot="${n.replaceSlot ?? 0}" ${(!isUnlocked && !canBuy) ? 'disabled' : ''}>
+            ${isUnlocked ? '<span class="tree-check" aria-label="Unlocked">✓</span>' : ''}
             <div class="tree-node-top">
               <span class="tree-kind-tag ${n.kind}">${kindLabel}</span>
               <span class="tree-node-badge">${badge}</span>
             </div>
             <div class="tree-node-title">${n.icon || '✦'} <strong>${n.name}</strong></div>
             <div class="tree-node-desc">${n.desc}</div>
+            ${reqText ? `<div class="tree-req-line">🔒 Needs: ${reqText}</div>` : ''}
           </button>
         `;
       };
 
-      const branchOrder = ['pyro', 'cryo', 'volt', 'terra', 'astral'];
       container.innerHTML = branchOrder.map((elKey) => {
         const nodes = tree[elKey] || [];
         const em = elemMeta(elKey);

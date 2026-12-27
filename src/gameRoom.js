@@ -447,9 +447,15 @@ class GameRoom {
       if (!Array.isArray(player.customSkills) || player.customSkills.length === 0) {
         player.customSkills = this.getPlayerSkills(player).map((s) => ({ ...s }));
       }
-      const targetSlot = clamp(typeof slotIndex === 'number' ? slotIndex : (found.replaceSlot ?? 0), 0, 2);
-      player.customSkills[targetSlot] = { ...found.skill, key: String(targetSlot + 1) };
-      this.sendTo(player.id, { type: 'toast', text: `Unlocked ${found.name} (Slot ${targetSlot + 1})!` });
+      if (player.customSkills.length < 3) {
+        const nextIdx = player.customSkills.length;
+        player.customSkills.push({ ...found.skill, key: String(nextIdx + 1) });
+        this.sendTo(player.id, { type: 'toast', text: `Unlocked ${found.name} (Slot ${nextIdx + 1})!` });
+      } else {
+        const targetSlot = clamp(typeof slotIndex === 'number' ? slotIndex : (found.replaceSlot ?? 0), 0, 2);
+        player.customSkills[targetSlot] = { ...found.skill, key: String(targetSlot + 1) };
+        this.sendTo(player.id, { type: 'toast', text: `Unlocked ${found.name} (Slot ${targetSlot + 1})!` });
+      }
     }
     this.emitEvent({ kind: 'sound', sound: 'loot_fanfare', playerId: player.id });
     this.broadcast();
