@@ -540,10 +540,17 @@
       castWrap.classList.add('hidden');
       dockStop.classList.remove('hidden');
       const step = me.actionCmd.chainStep || 1;
-      $('btn-stop-label').textContent = step > 1 ? `STOP! (×${step})` : 'STOP!';
-      $('btn-stop-sub').textContent = step > 1
-        ? 'Chain bonus active · Hit the bright sliver!'
-        : 'Hit the bright sliver for PERFECT bonus · Chain up to ×3';
+      if (me.actionCmd.pattern === 'double_block' && Array.isArray(me.actionCmd.blocks)) {
+        const nextIdx = me.actionCmd.blocks.findIndex((b) => !b.resolved);
+        const displayIdx = nextIdx === -1 ? 2 : nextIdx + 1;
+        $('btn-stop-label').textContent = step > 1 ? `STOP! (×${step} · ${displayIdx}/2)` : `STOP! (${displayIdx}/2)`;
+        $('btn-stop-sub').textContent = 'Hit BOTH consecutive gold blocks for full damage!';
+      } else {
+        $('btn-stop-label').textContent = step > 1 ? `STOP! (×${step})` : 'STOP!';
+        $('btn-stop-sub').textContent = step > 1
+          ? 'Chain bonus active · Hit the bright sliver!'
+          : 'Hit the bright sliver for PERFECT bonus!';
+      }
     } else if (isMyTurn) {
       castWrap.classList.add('hidden');
       dockAttack.classList.remove('hidden');
@@ -559,7 +566,7 @@
       const cls = meta.classes[p.classId];
       const hpP = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
       const shP = Math.max(0, Math.min(100, (p.shield / p.maxHp) * 100));
-      const mpP = Math.max(0, Math.min(100, (p.mana / p.maxMana) * 100));
+      const mpP = Math.max(0, Math.min(100, (p.mana / Math.max(1, p.maxMana)) * 100));
       const isActive = state.turnActorId === p.id;
       return `
         <div class="hero-card ${p.id === myId ? 'is-self' : ''} ${isActive ? 'active-turn' : ''} ${p.alive ? '' : 'dead'}">
@@ -579,7 +586,7 @@
       `;
     }).join('');
 
-    // Skill buttons (turn-based cooldowns, level unlocks, & selective chain badges!)
+    // Skill buttons (turn-based cooldowns, level unlocks, AP costs, & timing badges!)
     const myCls = meta.classes[me.classId];
     if (myCls) {
       const wpBonus = meta.weaponProfiles?.[me.equipped?.weapon?.style]?.bonusChains || 0;
@@ -588,18 +595,24 @@
         const reqLvl = s.unlockLevel || 1;
         const locked = (me.level || 1) < reqLvl;
         const turnsLeft = Math.max(0, Math.floor(me.cooldowns?.[s.id] || 0));
-        const noMana = me.mana < s.mana;
+        const cost = s.ap ?? s.mana ?? 0;
+        const gain = s.apGain ?? s.manaGain ?? 0;
+        const noAp = me.mana < cost;
         const isWeak = !locked && e.weakElement === s.element;
         const maxC = Math.min(3, (s.maxChains || 1) + wpBonus);
         const chainTag = !locked && maxC > 1 ? ` · ×${maxC}` : '';
-        const disabled = locked || !me.alive || !isMyTurn || turnsLeft > 0 || noMana;
+        const doubleTag = !locked && s.timingPattern === 'double_block' ? ' · 2▮' : '';
+        const disabled = locked || !me.alive || !isMyTurn || turnsLeft > 0 || noAp;
+        const metaText = locked
+          ? `LV ${reqLvl}`
+          : (cost > 0 ? `${cost} AP${doubleTag}${chainTag}` : `+${gain || 1} AP${chainTag}`);
         return `
           <button type="button" class="skill-btn ${isWeak ? 'weak-match' : ''} ${locked ? 'locked' : ''}" data-skill="${s.id}" ${disabled ? 'disabled' : ''} title="${locked ? `Unlocks at Level ${reqLvl}` : s.desc}">
             <span class="key-cap">${s.key}</span>
             <span class="skill-elem-dot" style="background:${em.color};box-shadow:0 0 8px ${em.color}"></span>
             <span class="skill-icon">${locked ? '🔒' : s.icon}</span>
             <span class="skill-name">${s.name}</span>
-            <span class="skill-meta">${locked ? `LV ${reqLvl}` : (s.mana > 0 ? `${s.mana} MP${chainTag}` : `+${s.manaGain || 20} MP${chainTag}`)}</span>
+            <span class="skill-meta">${metaText}</span>
             ${!locked && turnsLeft > 0 ? `<div class="cd-overlay">${turnsLeft}T</div>` : ''}
           </button>
         `;
@@ -626,6 +639,7 @@
       return;
     }
     const now = nowServer();
+    const track = $('timing-track');
     const goodEl = $('timing-good');
     const sliverEl = $('timing-sliver');
     const cur = $('timing-cursor');
@@ -634,13 +648,31 @@
       halfEl = document.createElement('div');
       halfEl.id = 'timing-half';
       halfEl.className = 'timing-half hidden';
-      $('timing-track').insertBefore(halfEl, goodEl);
+      track.insertBefore(halfEl, goodEl);
+    }
+    let good2El = $('timing-good-2');
+    let sliver2El = $('timing-sliver-2');
+    if (!good2El) {
+      good2El = document.createElement('div');
+      good2El.id = 'timing-good-2';
+      good2El.className = 'timing-good hidden';
+      track.insertBefore(good2El, cur);
+    }
+    if (!sliver2El) {
+      sliver2El = document.createElement('div');
+      sliver2El.id = 'timing-sliver-2';
+      sliver2El.className = 'timing-sliver hidden';
+      track.insertBefore(sliver2El, cur);
     }
 
     // Mode 1: Defense BLOCK bar in the EXACT same spot as Attack bar!
     const atk = enemy?.attack;
     if (atk && atk.targetIds?.includes(myId)) {
       widget.classList.remove('hidden');
+      good2El.classList.add('hidden');
+      sliver2El.classList.add('hidden');
+      goodEl.classList.remove('resolved-hit', 'resolved-miss');
+      sliverEl.classList.remove('resolved-hit', 'resolved-miss');
       widget.style.borderColor = '#ef4444';
       widget.style.boxShadow = '0 10px 28px rgba(0,0,0,0.72), 0 0 22px rgba(239,68,68,0.45)';
       const perfNow = atk.perfectsByPlayer?.[myId] || 0;
@@ -669,7 +701,7 @@
       return;
     }
 
-    // Mode 2: Attack STOP bar
+    // Mode 2: Attack STOP bar (single or double_block!)
     if (!me.actionCmd) {
       widget.classList.add('hidden');
       return;
@@ -683,6 +715,39 @@
     $('timing-prompt').textContent = cmd.prompt || `${cmd.weaponLabel || 'Weapon'} · STOP in gold!`;
 
     const prog = Math.max(0, Math.min(1, (now - cmd.startedAt) / cmd.durationMs));
+
+    if (cmd.pattern === 'double_block' && Array.isArray(cmd.blocks) && cmd.blocks.length >= 2) {
+      const [b1, b2] = cmd.blocks;
+      const applyBlock = (gEl, sEl, blk) => {
+        gEl.classList.remove('hidden', 'resolved-hit', 'resolved-miss');
+        sEl.classList.remove('hidden', 'resolved-hit', 'resolved-miss');
+        gEl.style.left = `${blk.goodStart * 100}%`;
+        gEl.style.width = `${Math.max(4, (blk.goodEnd - blk.goodStart) * 100)}%`;
+        sEl.style.left = `${blk.perfectStart * 100}%`;
+        sEl.style.width = `${Math.max(2, (blk.perfectEnd - blk.perfectStart) * 100)}%`;
+        if (blk.resolved) {
+          const cls = blk.grade === 'miss' ? 'resolved-miss' : 'resolved-hit';
+          gEl.classList.add(cls);
+          sEl.classList.add(cls);
+        }
+      };
+      applyBlock(goodEl, sliverEl, b1);
+      applyBlock(good2El, sliver2El, b2);
+      const nextIdx = cmd.blocks.findIndex((b) => !b.resolved);
+      const lbl = $('btn-stop-label');
+      if (lbl) {
+        const displayIdx = nextIdx === -1 ? 2 : nextIdx + 1;
+        const step = cmd.chainStep || 1;
+        lbl.textContent = step > 1 ? `STOP! (×${step} · ${displayIdx}/2)` : `STOP! (${displayIdx}/2)`;
+      }
+      cur.style.left = `${prog * 100}%`;
+      return;
+    }
+
+    good2El.classList.add('hidden');
+    sliver2El.classList.add('hidden');
+    goodEl.classList.remove('resolved-hit', 'resolved-miss');
+    sliverEl.classList.remove('resolved-hit', 'resolved-miss');
     const gStart = cmd.goodStart ?? Math.max(0.08, (cmd.sweetStart ?? 0.5) - 0.14);
     const gEnd = cmd.goodEnd ?? Math.min(0.94, (cmd.sweetEnd ?? 0.7) + 0.14);
     const pStart = cmd.perfectStart ?? cmd.sweetStart ?? 0.58;
@@ -1096,7 +1161,7 @@
         triggerBlockInput();
       } else if (e.key === 'a' || e.key === 'A') {
         triggerPrimaryTimingInput();
-      } else if (['1', '2', '3', '4'].includes(e.key) && state?.phase === 'combat') {
+      } else if (['1', '2', '3', '4', '5', '6'].includes(e.key) && state?.phase === 'combat') {
         const me = getMe();
         const cls = me && meta.classes[me.classId];
         const skill = cls?.skills[Number(e.key) - 1];

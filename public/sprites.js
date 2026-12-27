@@ -404,20 +404,21 @@
     ctx.fillText(player.name, 0, -110 + bob);
     ctx.restore();
 
-    // Compact diegetic HP + Shield + MP bar anchored right beneath hero
+    // Compact diegetic HP + Shield + 5 AP pips anchored right beneath hero
     ctx.save();
     const bw = 72;
     const bx = -bw / 2;
     const by = 11;
     const hpRatio = Math.max(0, Math.min(1, (player.hp || 0) / Math.max(1, player.maxHp || 1)));
     const shRatio = Math.max(0, Math.min(1, (player.shield || 0) / Math.max(1, player.maxHp || 1)));
-    const mpRatio = Math.max(0, Math.min(1, (player.mana || 0) / Math.max(1, player.maxMana || 100)));
+    const apCount = Math.max(0, Math.min(player.maxMana || 5, Math.round(player.mana || 0)));
+    const maxAp = Math.max(1, player.maxMana || 5);
 
-    ctx.fillStyle = 'rgba(10,8,6,0.88)';
-    ctx.fillRect(bx - 2, by - 2, bw + 4, 19);
-    ctx.strokeStyle = isSelf ? 'rgba(251,191,36,0.78)' : 'rgba(255,255,255,0.28)';
+    ctx.fillStyle = 'rgba(10,8,6,0.9)';
+    ctx.fillRect(bx - 2, by - 2, bw + 4, 21);
+    ctx.strokeStyle = isSelf ? 'rgba(251,191,36,0.82)' : 'rgba(255,255,255,0.28)';
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(bx - 2, by - 2, bw + 4, 19);
+    ctx.strokeRect(bx - 2, by - 2, bw + 4, 21);
 
     ctx.fillStyle = '#1f2937';
     ctx.fillRect(bx, by, bw, 10);
@@ -432,11 +433,24 @@
     ctx.fillStyle = '#fff';
     ctx.fillText(`${player.hp}/${player.maxHp}`, 0, by + 8);
 
-    // Thin MP bar right under HP
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(bx, by + 11, bw, 4);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(bx, by + 11, bw * mpRatio, 4);
+    // 5 crisp Action Point (AP) pips right under HP
+    const gap = 3;
+    const pipW = (bw - gap * (maxAp - 1)) / maxAp;
+    for (let i = 0; i < maxAp; i++) {
+      const px = bx + i * (pipW + gap);
+      const py = by + 12;
+      const filled = i < apCount;
+      ctx.fillStyle = filled ? '#fbbf24' : '#1e293b';
+      ctx.fillRect(px, py, pipW, 5);
+      if (filled) {
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(px + 1, py + 1, Math.max(2, pipW - 2), 1.5);
+      } else {
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 0.7;
+        ctx.strokeRect(px, py, pipW, 5);
+      }
+    }
     ctx.restore();
 
     ctx.restore();

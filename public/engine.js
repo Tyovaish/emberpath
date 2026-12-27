@@ -48,7 +48,7 @@ const REACTIONS = {
   'pyro+volt': { id: 'overload', name: 'OVERLOAD', color: '#fde047', desc: 'Shockwave + 1.4s Stun', dmgMult: 1.55, stunSec: 1.4 },
   'volt+pyro': { id: 'overload', name: 'OVERLOAD', color: '#fde047', desc: 'Shockwave + 1.4s Stun', dmgMult: 1.55, stunSec: 1.4 },
   'terra+any': { id: 'crystalize', name: 'CRYSTALIZE', color: '#bef264', desc: 'Party Elemental Shield', shieldPct: 0.22 },
-  'astral+any': { id: 'resonance', name: 'AETHER ECHO', color: '#fda4af', desc: 'Echo Strike +18 Mana', dmgMult: 1.45, manaRefund: 18 },
+  'astral+any': { id: 'resonance', name: 'AETHER ECHO', color: '#fda4af', desc: 'Echo Strike +1 AP', dmgMult: 1.45, manaRefund: 1 },
 };
 
 const RARITIES = {
@@ -71,14 +71,17 @@ const CLASSES = {
     baseDef: 14,
     baseCrit: 14,
     attackInterval: 1.55,
-    manaPerAuto: 16,
+    manaPerAuto: 1,
+    apPerStrike: 1,
     starterWeaponStyle: 'runeblade',
     starterArmorStyle: 'brigandine',
     skills: [
-      { id: 'ember_slash', key: '1', name: 'Ember Slash', element: 'pyro', unlockLevel: 1, maxChains: 2, cd: 0, cdTurns: 0, mana: 0, manaGain: 20, mult: 1.35, type: 'damage', chainNext: 'cryo', icon: '🗡', desc: 'Swift fire strike · Up to ×2 chain · +20 MP.' },
-      { id: 'frost_feint', key: '2', name: 'Frost Feint', element: 'cryo', unlockLevel: 2, maxChains: 2, cd: 2, cdTurns: 2, mana: 15, mult: 1.25, type: 'damage_shield', shieldMult: 1.0, chainNext: 'volt', icon: '❄', desc: 'Chilling slash + barrier · Up to ×2 chain.' },
-      { id: 'volt_riposte', key: '3', name: 'Volt Riposte', element: 'volt', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, mana: 20, mult: 1.75, type: 'interrupt', chainNext: 'astral', icon: '⚡', desc: 'Single crushing thrust that breaks & staggers foes.' },
-      { id: 'astral_cleave', key: '4', name: 'Astral Cleave', element: 'astral', unlockLevel: 4, maxChains: 3, cd: 4, cdTurns: 4, mana: 30, mult: 2.35, type: 'damage', chainNext: 'pyro', icon: '✦', desc: 'Radiant finisher · Up to ×3 chain!' },
+      { id: 'ember_slash', key: '1', name: 'Ember Slash', element: 'pyro', unlockLevel: 1, maxChains: 2, cd: 0, cdTurns: 0, ap: 0, apGain: 1, mana: 0, manaGain: 1, timingPattern: 'single', mult: 1.35, type: 'damage', chainNext: 'cryo', icon: '🗡', desc: 'Swift fire strike · +1 AP · Up to ×2 chain.' },
+      { id: 'frost_feint', key: '2', name: 'Frost Feint', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'double_block', mult: 1.55, type: 'damage_shield', shieldMult: 1.0, chainNext: 'volt', icon: '❄', desc: 'Hit 2 consecutive blocks for frost slash + barrier.' },
+      { id: 'volt_riposte', key: '3', name: 'Volt Riposte', element: 'volt', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 2.0, type: 'interrupt', chainNext: 'astral', icon: '⚡', desc: 'Hit 2 consecutive blocks to break & stagger!' },
+      { id: 'astral_cleave', key: '4', name: 'Astral Cleave', element: 'astral', unlockLevel: 4, maxChains: 3, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'single', mult: 2.35, type: 'damage', chainNext: 'pyro', icon: '✦', desc: 'Radiant finisher · 3 AP · Up to ×3 chain!' },
+      { id: 'gale_flurry', key: '5', name: 'Gale Flurry', element: 'terra', unlockLevel: 5, maxChains: 2, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.85, type: 'damage_shield', shieldMult: 0.75, chainNext: 'pyro', icon: '◆', desc: '2-block earth flurry · Crystalize & chain ×2!' },
+      { id: 'solar_exec', key: '6', name: 'Solar Execution', element: 'pyro', unlockLevel: 6, maxChains: 1, cd: 4, cdTurns: 4, ap: 4, mana: 4, timingPattern: 'double_block', timingTight: true, mult: 3.15, type: 'interrupt', chainNext: 'astral', icon: '🔥', desc: 'Tight 2-block execution · Huge break damage!' },
     ],
   },
   stormweaver: {
@@ -92,14 +95,17 @@ const CLASSES = {
     baseDef: 10,
     baseCrit: 18,
     attackInterval: 1.9,
-    manaPerAuto: 22,
+    manaPerAuto: 1,
+    apPerStrike: 1,
     starterWeaponStyle: 'staff',
     starterArmorStyle: 'vestments',
     skills: [
-      { id: 'cinder_bolt', key: '1', name: 'Cinder Bolt', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 0, cdTurns: 0, mana: 0, manaGain: 20, mult: 1.45, type: 'damage', chainNext: 'volt', icon: '🔥', desc: 'Focused fireball · Single precision shot · +20 MP.' },
-      { id: 'arc_lance', key: '2', name: 'Arc Lance', element: 'volt', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, mana: 15, mult: 1.85, type: 'interrupt', chainNext: 'cryo', icon: '⚡', desc: 'Piercing bolt that disrupts & staggers foes.' },
-      { id: 'glacial_ring', key: '3', name: 'Glacial Ring', element: 'cryo', unlockLevel: 3, maxChains: 2, cd: 3, cdTurns: 3, mana: 22, mult: 1.35, type: 'damage_heal', healMult: 0.9, chainNext: 'pyro', icon: '❄', desc: 'Frost nova damaging foes & mending party · ×2 chain.' },
-      { id: 'aether_nova', key: '4', name: 'Aether Nova', element: 'astral', unlockLevel: 4, maxChains: 3, cd: 4, cdTurns: 4, mana: 34, mult: 2.7, type: 'damage', chainNext: 'cryo', icon: '✦', desc: 'Explosive arcane finisher · Up to ×3 chain!' },
+      { id: 'cinder_bolt', key: '1', name: 'Cinder Bolt', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 0, cdTurns: 0, ap: 0, apGain: 1, mana: 0, manaGain: 1, timingPattern: 'single', mult: 1.45, type: 'damage', chainNext: 'volt', icon: '🔥', desc: 'Focused fireball · +1 AP.' },
+      { id: 'arc_lance', key: '2', name: 'Arc Lance', element: 'volt', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'double_block', mult: 2.05, type: 'interrupt', chainNext: 'cryo', icon: '⚡', desc: 'Hit 2 consecutive blocks to disrupt & stagger.' },
+      { id: 'glacial_ring', key: '3', name: 'Glacial Ring', element: 'cryo', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.7, type: 'damage_heal', healMult: 1.0, chainNext: 'pyro', icon: '❄', desc: 'Hit 2 consecutive blocks for nova + party heal.' },
+      { id: 'aether_nova', key: '4', name: 'Aether Nova', element: 'astral', unlockLevel: 4, maxChains: 3, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'single', mult: 2.7, type: 'damage', chainNext: 'cryo', icon: '✦', desc: 'Explosive finisher · 3 AP · Up to ×3 chain!' },
+      { id: 'quake_pulse', key: '5', name: 'Quake Pulse', element: 'terra', unlockLevel: 5, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.8, type: 'party_shield', shieldMult: 1.5, chainNext: 'volt', icon: '◆', desc: '2-block tremor · Party shield + earth aura!' },
+      { id: 'tempest_surge', key: '6', name: 'Tempest Surge', element: 'volt', unlockLevel: 6, maxChains: 1, cd: 4, cdTurns: 4, ap: 4, mana: 4, timingPattern: 'double_block', timingTight: true, mult: 3.35, type: 'interrupt', chainNext: 'cryo', icon: '🌩', desc: 'Tight 2-block storm cataclysm · Massive interrupt!' },
     ],
   },
   ironwarden: {
@@ -113,14 +119,17 @@ const CLASSES = {
     baseDef: 22,
     baseCrit: 10,
     attackInterval: 1.8,
-    manaPerAuto: 20,
+    manaPerAuto: 1,
+    apPerStrike: 1,
     starterWeaponStyle: 'warhammer',
     starterArmorStyle: 'plate',
     skills: [
-      { id: 'stone_slam', key: '1', name: 'Stone Slam', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 0, cdTurns: 0, mana: 0, manaGain: 20, mult: 1.35, type: 'damage_shield', shieldMult: 0.95, chainNext: 'pyro', icon: '◆', desc: 'Heavy slam that crystalizes party armor · +20 MP.' },
-      { id: 'sunfire_bash', key: '2', name: 'Sunfire Bash', element: 'pyro', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, mana: 14, mult: 1.55, type: 'interrupt', chainNext: 'cryo', icon: '🛡', desc: 'Shield bash that breaks & staggers foes!' },
-      { id: 'winter_mend', key: '3', name: 'Winter Mend', element: 'cryo', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, mana: 20, mult: 0.65, type: 'party_heal', healMult: 2.4, chainNext: 'terra', icon: '✚', desc: 'Restores HP & grants frostward to all allies.' },
-      { id: 'tempest_aegis', key: '4', name: 'Tempest Aegis', element: 'volt', unlockLevel: 4, maxChains: 2, cd: 4, cdTurns: 4, mana: 28, mult: 1.65, type: 'party_shield', shieldMult: 2.45, chainNext: 'astral', icon: '⚡', desc: 'Fortify the entire party · Up to ×2 chain.' },
+      { id: 'stone_slam', key: '1', name: 'Stone Slam', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 0, cdTurns: 0, ap: 0, apGain: 1, mana: 0, manaGain: 1, timingPattern: 'single', mult: 1.35, type: 'damage_shield', shieldMult: 0.95, chainNext: 'pyro', icon: '◆', desc: 'Heavy slam + armor crystal · +1 AP.' },
+      { id: 'sunfire_bash', key: '2', name: 'Sunfire Bash', element: 'pyro', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'double_block', mult: 1.8, type: 'interrupt', chainNext: 'cryo', icon: '🛡', desc: 'Hit 2 consecutive blocks to break & stagger!' },
+      { id: 'winter_mend', key: '3', name: 'Winter Mend', element: 'cryo', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 0.75, type: 'party_heal', healMult: 2.5, chainNext: 'terra', icon: '✚', desc: 'Hit 2 consecutive blocks to heal all allies.' },
+      { id: 'tempest_aegis', key: '4', name: 'Tempest Aegis', element: 'volt', unlockLevel: 4, maxChains: 2, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'single', mult: 1.7, type: 'party_shield', shieldMult: 2.5, chainNext: 'astral', icon: '⚡', desc: 'Fortify the entire party · 3 AP · Up to ×2 chain.' },
+      { id: 'ashen_rebuke', key: '5', name: 'Ashen Rebuke', element: 'pyro', unlockLevel: 5, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 2.15, type: 'damage_shield', shieldMult: 1.4, chainNext: 'cryo', icon: '🔥', desc: '2-block fiery counter-slam + heavy barrier!' },
+      { id: 'starfall_bastion', key: '6', name: 'Starfall Bastion', element: 'astral', unlockLevel: 6, maxChains: 1, cd: 4, cdTurns: 4, ap: 4, mana: 4, timingPattern: 'double_block', timingTight: true, mult: 2.6, type: 'party_shield', shieldMult: 3.1, chainNext: 'terra', icon: '✦', desc: 'Tight 2-block bastion · Huge hit & party shield!' },
     ],
   },
 };
@@ -132,10 +141,10 @@ const WEAPON_PROFILES = {
     tag: 'Balanced',
     desc: 'Smooth sweep & balanced timing zone.',
     color: '#fbbf24',
-    durationMs: 1450,
+    durationMs: 1320,
     center: 0.62,
-    goodHalf: 0.16,
-    sliverHalf: 0.038,
+    goodHalf: 0.14,
+    sliverHalf: 0.032,
     bonusChains: 0,
     perfectBonus: 0,
     manaBonus: 0,
@@ -147,44 +156,44 @@ const WEAPON_PROFILES = {
     tag: 'Heavy Late',
     desc: 'Slower windup, late gold zone, heavy impact.',
     color: '#f97316',
-    durationMs: 1740,
+    durationMs: 1580,
     center: 0.76,
-    goodHalf: 0.13,
-    sliverHalf: 0.036,
+    goodHalf: 0.115,
+    sliverHalf: 0.030,
     bonusChains: 0,
-    perfectBonus: 0.15,
+    perfectBonus: 0.18,
     manaBonus: 0,
-    reqLabel: 'Heavy late zone · +15% Perfect',
+    reqLabel: 'Heavy late zone · +18% Perfect',
   },
   twinblades: {
     id: 'twinblades',
     label: 'Twinblades',
-    tag: 'Flurry Fast',
-    desc: 'Fast bar, wider good zone, +1 extra chain!',
+    tag: 'Double Flurry',
+    desc: 'Fast bar, 2-block strikes, +1 extra chain!',
     color: '#2dd4bf',
-    durationMs: 1120,
+    durationMs: 1100,
     center: 0.58,
-    goodHalf: 0.18,
-    sliverHalf: 0.032,
+    goodHalf: 0.14,
+    sliverHalf: 0.028,
     bonusChains: 1,
     perfectBonus: 0,
-    manaBonus: 2,
-    reqLabel: 'Fast sweep · +1 Chain',
+    manaBonus: 0,
+    reqLabel: '2-block flurry · +1 Chain',
   },
   staff: {
     id: 'staff',
     label: 'Staff',
     tag: 'Arcane Center',
-    desc: 'Centered wide sliver & extra Mana on hit.',
+    desc: 'Centered wide sliver & +1 AP on Perfect.',
     color: '#38bdf8',
-    durationMs: 1480,
+    durationMs: 1360,
     center: 0.50,
-    goodHalf: 0.17,
-    sliverHalf: 0.048,
+    goodHalf: 0.145,
+    sliverHalf: 0.042,
     bonusChains: 0,
-    perfectBonus: 0.05,
-    manaBonus: 8,
-    reqLabel: 'Center wide sliver · +8 MP',
+    perfectBonus: 0.06,
+    manaBonus: 1,
+    reqLabel: 'Wide sliver · +1 AP',
   },
   warhammer: {
     id: 'warhammer',
@@ -192,14 +201,14 @@ const WEAPON_PROFILES = {
     tag: 'Crush End',
     desc: 'Slow slam at the far right with bonus impact.',
     color: '#a3e635',
-    durationMs: 1680,
+    durationMs: 1540,
     center: 0.80,
-    goodHalf: 0.125,
-    sliverHalf: 0.036,
+    goodHalf: 0.11,
+    sliverHalf: 0.030,
     bonusChains: 0,
-    perfectBonus: 0.18,
+    perfectBonus: 0.22,
     manaBonus: 0,
-    reqLabel: 'Far-end slam · +18% Perfect',
+    reqLabel: 'Far-end slam · +22% Perfect',
   },
   halberd: {
     id: 'halberd',
@@ -207,14 +216,14 @@ const WEAPON_PROFILES = {
     tag: 'Reach Precision',
     desc: 'Steady thrust with extended reach sweet spot.',
     color: '#e5e7eb',
-    durationMs: 1380,
+    durationMs: 1260,
     center: 0.70,
-    goodHalf: 0.15,
-    sliverHalf: 0.038,
+    goodHalf: 0.13,
+    sliverHalf: 0.032,
     bonusChains: 0,
-    perfectBonus: 0.08,
-    manaBonus: 2,
-    reqLabel: 'Right-reach zone · +8% Perfect',
+    perfectBonus: 0.10,
+    manaBonus: 0,
+    reqLabel: 'Right-reach zone · +10% Perfect',
   },
   scythe: {
     id: 'scythe',
@@ -222,14 +231,14 @@ const WEAPON_PROFILES = {
     tag: 'Razor Sliver',
     desc: 'Fast arc with razor-thin sliver & huge bonus.',
     color: '#fb7185',
-    durationMs: 1200,
+    durationMs: 1120,
     center: 0.64,
-    goodHalf: 0.12,
-    sliverHalf: 0.025,
+    goodHalf: 0.105,
+    sliverHalf: 0.022,
     bonusChains: 0,
-    perfectBonus: 0.28,
-    manaBonus: 4,
-    reqLabel: 'Razor sliver · +28% Perfect',
+    perfectBonus: 0.32,
+    manaBonus: 0,
+    reqLabel: 'Razor sliver · +32% Perfect',
   },
 };
 
@@ -253,25 +262,25 @@ const BIOMES = [
 const MONSTERS = {
   normal: [
     // Ashwood
-    { id: 'moss_golem', name: 'Mossbound Sentinel', biome: 'ashwood', archetype: 'golem', baseHp: 380, atk: 24, def: 10, weakCycle: ['pyro', 'volt', 'terra'], castName: 'Quake Fist', castSec: 3.4, castMult: 1.65, color: '#65a30d', accent: '#a3e635' },
-    { id: 'ember_wolf', name: 'Cinderfang Alpha', biome: 'ashwood', archetype: 'beast', baseHp: 320, atk: 28, def: 6, weakCycle: ['cryo', 'terra', 'volt'], castName: 'Blazing Lunge', castSec: 2.9, castMult: 1.8, color: '#ea580c', accent: '#fdba74' },
-    { id: 'thorn_stalker', name: 'Hollow Stalker', biome: 'ashwood', archetype: 'knight', baseHp: 350, atk: 26, def: 9, weakCycle: ['pyro', 'astral', 'cryo'], castName: 'Reaping Arc', castSec: 3.2, castMult: 1.75, color: '#57534e', accent: '#f59e0b' },
+    { id: 'moss_golem', name: 'Mossbound Sentinel', biome: 'ashwood', archetype: 'golem', baseHp: 460, atk: 30, def: 12, weakCycle: ['pyro', 'volt', 'terra'], castName: 'Quake Fist', castSec: 3.4, castMult: 1.75, color: '#65a30d', accent: '#a3e635' },
+    { id: 'ember_wolf', name: 'Cinderfang Alpha', biome: 'ashwood', archetype: 'beast', baseHp: 390, atk: 34, def: 8, weakCycle: ['cryo', 'terra', 'volt'], castName: 'Blazing Lunge', castSec: 2.9, castMult: 1.9, color: '#ea580c', accent: '#fdba74' },
+    { id: 'thorn_stalker', name: 'Hollow Stalker', biome: 'ashwood', archetype: 'knight', baseHp: 425, atk: 32, def: 11, weakCycle: ['pyro', 'astral', 'cryo'], castName: 'Reaping Arc', castSec: 3.2, castMult: 1.85, color: '#57534e', accent: '#f59e0b' },
     // Frost Sanctum
-    { id: 'rime_knight', name: 'Rimeguard Templar', biome: 'frost_sanctum', archetype: 'knight', baseHp: 560, atk: 34, def: 14, weakCycle: ['pyro', 'volt', 'astral'], castName: 'Glacial Cleave', castSec: 3.2, castMult: 1.85, color: '#0284c7', accent: '#bae6fd' },
-    { id: 'frost_wraith', name: 'Cryo Revenant', biome: 'frost_sanctum', archetype: 'wraith', baseHp: 490, atk: 38, def: 9, weakCycle: ['volt', 'pyro', 'astral'], castName: 'Shivering Volley', castSec: 2.9, castMult: 1.9, color: '#38bdf8', accent: '#e0f2fe' },
-    { id: 'spire_drake', name: 'Galebound Drake', biome: 'frost_sanctum', archetype: 'dragon', baseHp: 610, atk: 36, def: 12, weakCycle: ['terra', 'cryo', 'pyro'], castName: 'Tempest Breath', castSec: 3.3, castMult: 1.9, color: '#ca8a04', accent: '#fef08a' },
+    { id: 'rime_knight', name: 'Rimeguard Templar', biome: 'frost_sanctum', archetype: 'knight', baseHp: 690, atk: 42, def: 16, weakCycle: ['pyro', 'volt', 'astral'], castName: 'Glacial Cleave', castSec: 3.2, castMult: 1.95, color: '#0284c7', accent: '#bae6fd' },
+    { id: 'frost_wraith', name: 'Cryo Revenant', biome: 'frost_sanctum', archetype: 'wraith', baseHp: 610, atk: 46, def: 11, weakCycle: ['volt', 'pyro', 'astral'], castName: 'Shivering Volley', castSec: 2.9, castMult: 2.0, color: '#38bdf8', accent: '#e0f2fe' },
+    { id: 'spire_drake', name: 'Galebound Drake', biome: 'frost_sanctum', archetype: 'dragon', baseHp: 750, atk: 44, def: 14, weakCycle: ['terra', 'cryo', 'pyro'], castName: 'Tempest Breath', castSec: 3.3, castMult: 2.0, color: '#ca8a04', accent: '#fef08a' },
     // Spire Throne
-    { id: 'obsidian_brute', name: 'Basalt Executioner', biome: 'spire_throne', archetype: 'golem', baseHp: 780, atk: 44, def: 17, weakCycle: ['cryo', 'volt', 'astral'], castName: 'Molten Slam', castSec: 3.1, castMult: 2.0, color: '#991b1b', accent: '#fb923c' },
-    { id: 'pyre_acolyte', name: 'Ashen Harbinger', biome: 'spire_throne', archetype: 'wraith', baseHp: 690, atk: 48, def: 12, weakCycle: ['cryo', 'terra', 'volt'], castName: 'Solar Condemnation', castSec: 2.8, castMult: 2.1, color: '#b91c1c', accent: '#fcd34d' },
+    { id: 'obsidian_brute', name: 'Basalt Executioner', biome: 'spire_throne', archetype: 'golem', baseHp: 960, atk: 54, def: 20, weakCycle: ['cryo', 'volt', 'astral'], castName: 'Molten Slam', castSec: 3.1, castMult: 2.1, color: '#991b1b', accent: '#fb923c' },
+    { id: 'pyre_acolyte', name: 'Ashen Harbinger', biome: 'spire_throne', archetype: 'wraith', baseHp: 850, atk: 58, def: 14, weakCycle: ['cryo', 'terra', 'volt'], castName: 'Solar Condemnation', castSec: 2.8, castMult: 2.2, color: '#b91c1c', accent: '#fcd34d' },
   ],
   elite: [
-    { id: 'ironbark_colossus', name: 'Ancient Ironbark', biome: 'ashwood', archetype: 'golem', baseHp: 740, atk: 35, def: 16, weakCycle: ['pyro', 'astral', 'volt', 'cryo'], castName: 'Root Cataclysm', castSec: 3.2, castMult: 2.1, color: '#3f6212', accent: '#bef264' },
-    { id: 'storm_valkyrie', name: 'Valyra, Storm Herald', biome: 'frost_sanctum', archetype: 'knight', baseHp: 980, atk: 44, def: 18, weakCycle: ['terra', 'cryo', 'pyro', 'astral'], castName: 'Judgment Bolt', castSec: 3.0, castMult: 2.2, color: '#eab308', accent: '#fef9c3' },
-    { id: 'dread_wyrmling', name: 'Brimstone Sovereign', biome: 'spire_throne', archetype: 'dragon', baseHp: 1250, atk: 50, def: 20, weakCycle: ['cryo', 'volt', 'terra', 'astral'], castName: 'Hellfire Nova', castSec: 3.0, castMult: 2.25, color: '#dc2626', accent: '#fde047' },
+    { id: 'ironbark_colossus', name: 'Ancient Ironbark', biome: 'ashwood', archetype: 'golem', baseHp: 920, atk: 44, def: 19, weakCycle: ['pyro', 'astral', 'volt', 'cryo'], castName: 'Root Cataclysm', castSec: 3.2, castMult: 2.2, color: '#3f6212', accent: '#bef264' },
+    { id: 'storm_valkyrie', name: 'Valyra, Storm Herald', biome: 'frost_sanctum', archetype: 'knight', baseHp: 1220, atk: 54, def: 21, weakCycle: ['terra', 'cryo', 'pyro', 'astral'], castName: 'Judgment Bolt', castSec: 3.0, castMult: 2.3, color: '#eab308', accent: '#fef9c3' },
+    { id: 'dread_wyrmling', name: 'Brimstone Sovereign', biome: 'spire_throne', archetype: 'dragon', baseHp: 1550, atk: 62, def: 24, weakCycle: ['cryo', 'volt', 'terra', 'astral'], castName: 'Hellfire Nova', castSec: 3.0, castMult: 2.35, color: '#dc2626', accent: '#fde047' },
   ],
   boss: [
-    { id: 'ignis_cinderwyrm', name: 'Ignis, the Spire Wyrm', biome: 'spire_throne', archetype: 'dragon', baseHp: 1950, atk: 52, def: 20, weakCycle: ['cryo', 'volt', 'terra', 'astral', 'pyro'], castName: 'Cinderfall Apocalypse', castSec: 3.1, castMult: 2.4, color: '#b91c1c', accent: '#fbbf24' },
-    { id: 'aetherius_hollow', name: 'Aetherius, Hollow Crown', biome: 'spire_throne', archetype: 'boss_king', baseHp: 2150, atk: 56, def: 22, weakCycle: ['pyro', 'cryo', 'volt', 'terra', 'astral'], castName: 'Shatter the Firmament', castSec: 2.9, castMult: 2.5, color: '#9f1239', accent: '#fde68a' },
+    { id: 'ignis_cinderwyrm', name: 'Ignis, the Spire Wyrm', biome: 'spire_throne', archetype: 'dragon', baseHp: 2450, atk: 64, def: 24, weakCycle: ['cryo', 'volt', 'terra', 'astral', 'pyro'], castName: 'Cinderfall Apocalypse', castSec: 3.1, castMult: 2.5, color: '#b91c1c', accent: '#fbbf24' },
+    { id: 'aetherius_hollow', name: 'Aetherius, Hollow Crown', biome: 'spire_throne', archetype: 'boss_king', baseHp: 2700, atk: 68, def: 26, weakCycle: ['pyro', 'cryo', 'volt', 'terra', 'astral'], castName: 'Shatter the Firmament', castSec: 2.9, castMult: 2.6, color: '#9f1239', accent: '#fde68a' },
   ],
 };
 
@@ -832,8 +841,8 @@ class GameRoom {
       hp: 0,
       maxHp: 0,
       shield: 0,
-      mana: 35,
-      maxMana: 100,
+      mana: 0,
+      maxMana: 5,
       alive: true,
       shards: 35,
       equipped: {
@@ -1089,7 +1098,7 @@ class GameRoom {
       p.actionCmd = null;
       p.blockState = null;
       p.shield = 0;
-      p.mana = 40;
+      p.mana = 0;
       p.alive = true;
       p.totalDamage = 0;
       p.perfects = 0;
@@ -1138,7 +1147,7 @@ class GameRoom {
       p.blockState = null;
       p.shield = 0;
       p.cooldowns = {};
-      p.mana = Math.max(p.mana, 35);
+      p.mana = (node.type === 'monster' || node.type === 'elite' || node.type === 'boss') ? 0 : p.mana;
       if (!p.alive) {
         p.alive = true;
         p.hp = Math.round(p.maxHp * 0.35);
@@ -1175,8 +1184,8 @@ class GameRoom {
   }
 
   createEnemyInstance(template, node, sizeScale, hpFactor = 1.0, suffix = '') {
-    const maxHp = Math.round(template.baseHp * sizeScale * (node.type === 'boss' ? 1.0 : (0.9 + node.row * 0.08)) * hpFactor);
-    const atk = Math.round(template.atk * (0.92 + node.row * 0.06) * this.enemyAtkMult);
+    const maxHp = Math.round(template.baseHp * sizeScale * (node.type === 'boss' ? 1.0 : (0.95 + node.row * 0.10)) * hpFactor);
+    const atk = Math.round(template.atk * (0.98 + node.row * 0.08) * this.enemyAtkMult);
     return {
       id: `${template.id}_${Date.now()}_${suffix || Math.random().toString(36).slice(2, 5)}`,
       templateId: template.id,
@@ -1381,15 +1390,18 @@ class GameRoom {
   }
 
   buildEnemyAttackHit(e, now, { baseId, name, isHeavy, isAoe, targetIds, hitIndex, totalHits, mult, perfectsByPlayer }) {
-    // Varied blocking patterns so each hit feels distinct & complex!
+    // Varied blocking patterns — faster & tighter on higher floors and elites/bosses!
     const patterns = [
-      { half: [0.42, 0.86], full: [0.58, 0.78], perf: [0.65, 0.71], ms: 1650 },
-      { half: [0.28, 0.70], full: [0.40, 0.58], perf: [0.45, 0.51], ms: 1480 },
-      { half: [0.50, 0.92], full: [0.66, 0.86], perf: [0.76, 0.82], ms: 1380 },
-      { half: [0.34, 0.78], full: [0.50, 0.68], perf: [0.54, 0.60], ms: 1420 },
+      { half: [0.44, 0.84], full: [0.60, 0.77], perf: [0.66, 0.71], ms: 1460 },
+      { half: [0.28, 0.68], full: [0.41, 0.56], perf: [0.46, 0.51], ms: 1320 },
+      { half: [0.52, 0.90], full: [0.67, 0.84], perf: [0.76, 0.81], ms: 1240 },
+      { half: [0.34, 0.74], full: [0.49, 0.65], perf: [0.54, 0.59], ms: 1280 },
     ];
     const pat = patterns[(hitIndex + e.attackCount) % patterns.length];
-    const hitMult = mult / Math.max(1, totalHits * 0.82);
+    const row = this.currentNode?.row || 0;
+    const speedScale = 1 - Math.min(0.20, row * 0.028) - (e.tier === 'boss' ? 0.06 : (e.tier === 'elite' ? 0.03 : 0));
+    const dur = Math.max(980, Math.round((hitIndex === 0 ? pat.ms + 180 : pat.ms) * speedScale));
+    const hitMult = mult / Math.max(1, totalHits * 0.78);
 
     return {
       id: `${baseId}_h${hitIndex}`,
@@ -1401,7 +1413,7 @@ class GameRoom {
       hitIndex,
       totalHits,
       startedAt: now,
-      durationMs: hitIndex === 0 ? Math.max(1650, pat.ms + 250) : pat.ms,
+      durationMs: dur,
       halfStart: pat.half[0],
       halfEnd: pat.half[1],
       fullStart: pat.full[0],
@@ -1500,27 +1512,93 @@ class GameRoom {
     return WEAPON_PROFILES[style] || WEAPON_PROFILES.runeblade;
   }
 
-  buildStopCommand({ skillId, name, element, isBasic, player, chainStep = 1, baseMaxChains = 1 }) {
+  buildStopCommand({ skillId, name, element, isBasic, player, chainStep = 1, baseMaxChains = 1, timingPattern = 'single', timingTight = false }) {
     const now = Date.now();
     const wp = this.getWeaponProfile(player);
     const timingBonusMs = player?.stats?.timingBonusMs || 0;
     const timingExt = timingBonusMs / 1000;
     const maxChains = Math.min(3, baseMaxChains + (wp.bonusChains || 0));
 
-    const speedFactor = 1 - (chainStep - 1) * 0.12;
-    const durationMs = Math.max(820, Math.round(wp.durationMs * speedFactor));
+    const isDouble = timingPattern === 'double_block' || (isBasic && wp.id === 'twinblades');
+    const row = this.currentNode?.row || 0;
+    const floorSpeed = 1 - Math.min(0.16, row * 0.022);
+    const speedFactor = (1 - (chainStep - 1) * 0.12) * floorSpeed;
+
+    if (isDouble) {
+      const baseDur = timingTight ? 1620 : 1780;
+      const durationMs = Math.max(1180, Math.round(baseDur * (wp.durationMs / 1320) * floorSpeed * (1 - (chainStep - 1) * 0.08)));
+      const bHalf = clamp((timingTight ? 0.068 : 0.088) + timingExt * 0.16, 0.055, 0.115);
+      const sHalf = clamp((timingTight ? 0.020 : 0.028) + timingExt * 0.08, 0.016, 0.040);
+      const c1 = clamp(0.35 + (chainStep > 1 ? -0.04 : 0), 0.24, 0.42);
+      const c2 = clamp(0.73 + (chainStep > 1 ? 0.03 : 0), 0.62, 0.84);
+      const blocks = [
+        {
+          goodStart: clamp(c1 - bHalf, 0.10, 0.48),
+          goodEnd: clamp(c1 + bHalf, 0.18, 0.54),
+          perfectStart: clamp(c1 - sHalf, 0.12, 0.46),
+          perfectEnd: clamp(c1 + sHalf, 0.15, 0.50),
+          resolved: false,
+          grade: null,
+        },
+        {
+          goodStart: clamp(c2 - bHalf, 0.56, 0.86),
+          goodEnd: clamp(c2 + bHalf, 0.64, 0.96),
+          perfectStart: clamp(c2 - sHalf, 0.58, 0.84),
+          perfectEnd: clamp(c2 + sHalf, 0.61, 0.92),
+          resolved: false,
+          grade: null,
+        },
+      ];
+
+      return {
+        id: 'cmd_' + now + '_' + Math.random().toString(36).slice(2, 5),
+        type: 'stop',
+        pattern: 'double_block',
+        skillId,
+        name,
+        element,
+        weaponStyle: wp.id,
+        weaponLabel: wp.label,
+        weaponTag: wp.tag,
+        weaponColor: wp.color,
+        perfectBonus: wp.perfectBonus || 0,
+        manaBonus: wp.manaBonus || 0,
+        prompt: timingTight ? 'DOUBLE TIGHT! Hit BOTH gold blocks!' : 'Hit BOTH consecutive gold blocks!',
+        startedAt: now,
+        durationMs,
+        blocks,
+        goodStart: blocks[0].goodStart,
+        goodEnd: blocks[0].goodEnd,
+        sweetStart: blocks[0].perfectStart,
+        sweetEnd: blocks[0].perfectEnd,
+        perfectStart: blocks[0].perfectStart,
+        perfectEnd: blocks[0].perfectEnd,
+        hits: [],
+        taps: 0,
+        maxTaps: 2,
+        chainStep,
+        maxChains,
+        baseMaxChains,
+        isBasic,
+        timingPattern: 'double_block',
+        timingTight,
+      };
+    }
+
+    const durationMs = Math.max(760, Math.round(wp.durationMs * speedFactor));
 
     // Weapon-specific sweet spot center (shifted slightly on chained follow-ups)
     const shift = chainStep === 1 ? 0 : (chainStep === 2 ? -0.06 : 0.05);
     const center = clamp(wp.center + shift, 0.28, 0.84);
 
     // Wide Good zone + narrow bright Perfect SLIVER shaped by weapon style & gear affixes
-    const goodHalf = clamp(wp.goodHalf + timingExt * 0.25, 0.10, 0.24);
-    const sliverHalf = clamp(wp.sliverHalf + timingExt * 0.12 - (chainStep - 1) * 0.003, 0.020, 0.065);
+    const goodHalf = clamp(wp.goodHalf + timingExt * 0.25 - (timingTight ? 0.02 : 0), 0.085, 0.22);
+    const sliverHalf = clamp(wp.sliverHalf + timingExt * 0.12 - (chainStep - 1) * 0.003 - (timingTight ? 0.005 : 0), 0.018, 0.055);
 
     return {
       id: 'cmd_' + now + '_' + Math.random().toString(36).slice(2, 5),
       type: 'stop',
+      pattern: 'single',
       skillId,
       name,
       element,
@@ -1548,6 +1626,8 @@ class GameRoom {
       maxChains,
       baseMaxChains,
       isBasic,
+      timingPattern: 'single',
+      timingTight,
     };
   }
 
@@ -1591,13 +1671,14 @@ class GameRoom {
     const now = Date.now();
     const turnsLeft = player.cooldowns[skill.id] || 0;
     if (turnsLeft > 0) return;
-    if (player.mana < skill.mana) {
-      this.sendTo(player.id, { type: 'toast', text: 'Not enough Mana!' });
+    const cost = skill.ap ?? skill.mana ?? 0;
+    if (player.mana < cost) {
+      this.sendTo(player.id, { type: 'toast', text: `Need ${cost} AP!` });
       return;
     }
 
-    // Deduct mana & apply turn-based cooldown (+1 offset since current turn is in progress)
-    player.mana = clamp(player.mana - skill.mana, 0, player.maxMana);
+    // Deduct AP & apply turn-based cooldown (+1 offset since current turn is in progress)
+    player.mana = clamp(player.mana - cost, 0, player.maxMana);
     player.cooldowns[skill.id] = skill.cdTurns > 0 ? skill.cdTurns + 1 : 0;
     player.actionCmd = this.buildStopCommand({
       skillId: skill.id,
@@ -1607,6 +1688,8 @@ class GameRoom {
       player,
       chainStep: 1,
       baseMaxChains: skill.maxChains || 1,
+      timingPattern: skill.timingPattern || 'single',
+      timingTight: Boolean(skill.timingTight),
     });
     player.anim = { kind: 'windup', ts: now, element: skill.element };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
@@ -1623,6 +1706,45 @@ class GameRoom {
       ? clamp(clientProgress, 0, 1)
       : serverProg;
 
+    if (cmd.pattern === 'double_block' && Array.isArray(cmd.blocks)) {
+      const idx = cmd.blocks.findIndex((b) => !b.resolved);
+      if (idx === -1) {
+        this.resolveActionCommand(player);
+        return;
+      }
+      const blk = cmd.blocks[idx];
+      let grade = 'miss';
+      if (prog >= blk.perfectStart && prog <= blk.perfectEnd) {
+        grade = 'perfect';
+      } else if (prog >= blk.goodStart && prog <= blk.goodEnd) {
+        grade = 'good';
+      }
+      blk.resolved = true;
+      blk.grade = grade;
+      cmd.hits.push(grade);
+      cmd.taps += 1;
+
+      this.emitEvent({
+        kind: 'timing_feedback',
+        playerId: player.id,
+        grade,
+        step: idx + 1,
+      });
+      this.emitEvent({
+        kind: 'sound',
+        sound: grade === 'perfect' ? 'perfect' : (grade === 'good' ? 'good_hit' : 'whiff'),
+        playerId: player.id,
+      });
+
+      const nextUnresolved = cmd.blocks.find((b) => !b.resolved);
+      if (!nextUnresolved) {
+        this.resolveActionCommand(player);
+      } else {
+        this.broadcast();
+      }
+      return;
+    }
+
     let grade = 'miss';
     if (prog >= cmd.perfectStart && prog <= cmd.perfectEnd) {
       grade = 'perfect';
@@ -1630,6 +1752,7 @@ class GameRoom {
       grade = 'good';
     }
     cmd.hits.push(grade);
+    cmd.taps += 1;
     this.resolveActionCommand(player);
   }
 
@@ -1638,15 +1761,41 @@ class GameRoom {
     player.actionCmd = null;
     if (!cmd || !this.enemy || this.phase !== 'combat') return;
 
-    const hit = cmd.hits[0] || 'miss';
-    const grade = hit;
-    const isPerfect = hit === 'perfect';
-    const isGood = hit === 'good';
+    const isDouble = cmd.pattern === 'double_block' && Array.isArray(cmd.blocks);
     const chainStep = cmd.chainStep || 1;
-    const chainBonus = 1 + (chainStep - 1) * 0.12;
+    const chainBonus = 1 + (chainStep - 1) * 0.14;
 
-    // Small rewarding bonus for hitting the narrow Perfect sliver (+ weapon-specific perfectBonus!)
-    const timingMult = (isPerfect ? (1.45 + (cmd.perfectBonus || 0)) : (isGood ? 1.2 : 0.85)) * chainBonus;
+    let grade = 'miss';
+    let isPerfect = false;
+    let isGood = false;
+    let timingMult = 0.60;
+
+    if (isDouble) {
+      const grades = cmd.blocks.map((b) => b.grade || 'miss');
+      const allPerfect = grades.every((g) => g === 'perfect');
+      const allHit = grades.every((g) => g === 'good' || g === 'perfect');
+      if (allPerfect) {
+        grade = 'perfect';
+        isPerfect = true;
+        isGood = true;
+        timingMult = (1.72 + (cmd.perfectBonus || 0)) * chainBonus;
+      } else if (allHit) {
+        grade = 'good';
+        isGood = true;
+        const hasPerf = grades.some((g) => g === 'perfect');
+        timingMult = ((hasPerf ? 1.44 : 1.30) + (cmd.perfectBonus || 0) * 0.4) * chainBonus;
+      } else {
+        grade = 'miss';
+        timingMult = 0.35 * chainBonus;
+      }
+    } else {
+      const hit = cmd.hits[0] || 'miss';
+      grade = hit;
+      isPerfect = hit === 'perfect';
+      isGood = hit === 'good';
+      timingMult = (isPerfect ? (1.48 + (cmd.perfectBonus || 0)) : (isGood ? 1.18 : 0.60)) * chainBonus;
+    }
+
     if (isPerfect) player.perfects += 1;
 
     // Determine skill scaling
@@ -1654,7 +1803,10 @@ class GameRoom {
     const hitScale = isFirstHit ? 1.0 : 0.52;
 
     if (cmd.isBasic) {
-      player.mana = clamp(player.mana + (isFirstHit ? player.stats.manaPerAuto + (cmd.manaBonus || 0) : 6) + (isPerfect ? 4 : 0), 0, player.maxMana);
+      if (isFirstHit) {
+        const staffBonus = (isPerfect && (cmd.manaBonus || 0) > 0) ? 1 : 0;
+        player.mana = clamp(player.mana + 1 + staffBonus, 0, player.maxMana);
+      }
       this.applyHitToEnemy(player, {
         element: cmd.element,
         mult: 0.92 * hitScale * timingMult,
@@ -1666,10 +1818,11 @@ class GameRoom {
       const cls = CLASSES[player.classId];
       const skill = cls.skills.find((s) => s.id === cmd.skillId);
       if (skill) {
-        if (isFirstHit && (skill.manaGain || cmd.manaBonus)) {
-          player.mana = clamp(player.mana + (skill.manaGain || 0) + (cmd.manaBonus || 0) + (isPerfect ? 4 : 0), 0, player.maxMana);
-        } else if (!isFirstHit) {
-          player.mana = clamp(player.mana + 5 + (isPerfect ? 3 : 0), 0, player.maxMana);
+        const apGain = skill.apGain ?? skill.manaGain ?? 0;
+        if (isFirstHit && apGain > 0) {
+          player.mana = clamp(player.mana + apGain, 0, player.maxMana);
+        } else if (isFirstHit && isPerfect && (cmd.manaBonus || 0) > 0) {
+          player.mana = clamp(player.mana + 1, 0, player.maxMana);
         }
 
         if (isFirstHit && skill.type === 'party_heal') {
@@ -1682,7 +1835,7 @@ class GameRoom {
             kind: 'combat_text',
             target: 'party',
             text: `+${healAmt} HP`,
-            sub: isPerfect ? 'PERFECT MEND!' : (isGood ? 'GOOD!' : ''),
+            sub: isPerfect ? 'PERFECT MEND!' : (isGood ? 'GOOD!' : 'GLANCING'),
             color: '#4ade80',
           });
           this.emitEvent({ kind: 'sound', sound: 'heal' });
@@ -1718,7 +1871,7 @@ class GameRoom {
           mult: skill.mult * hitScale * timingMult,
           skillName: chainStep > 1 ? `Chain ×${chainStep}` : skill.name,
           grade,
-          canInterrupt: skill.type === 'interrupt' || skill.type === 'party_shield',
+          canInterrupt: (skill.type === 'interrupt' || skill.type === 'party_shield') && (!isDouble || isGood),
         });
       }
     }
@@ -1735,11 +1888,13 @@ class GameRoom {
         player,
         chainStep: nextStep,
         baseMaxChains: cmd.baseMaxChains || 1,
+        timingPattern: cmd.timingPattern || 'single',
+        timingTight: Boolean(cmd.timingTight),
       });
       this.emitEvent({
         kind: 'callout',
         text: `CHAIN ×${nextStep}!`,
-        sub: isPerfect ? 'PERFECT SLIVER!' : 'KEEP GOING!',
+        sub: isPerfect ? (isDouble ? 'DOUBLE PERFECT!' : 'PERFECT SLIVER!') : 'KEEP GOING!',
         color: isPerfect ? '#fef08a' : '#fbbf24',
       });
       this.broadcast();
@@ -1881,19 +2036,19 @@ class GameRoom {
   handleBlockInput(player, clientProgress) {
     if (this.phase !== 'combat' || !this.enemy || !player.alive) return;
 
-    // During your OWN turn (no enemy attack active), pressing Guard gives shield + mana + ends turn
+    // During your OWN turn (no enemy attack active), pressing Guard gives shield + 1 AP + ends turn
     if (!this.enemy.attack) {
       if (this.turnPhase === 'player' && this.turnActorId === player.id && !player.actionCmd) {
         const sh = Math.round(player.stats.def * 2.1 + 26);
         player.shield = Math.min(player.maxHp * 0.75, player.shield + sh);
-        player.mana = clamp(player.mana + 22, 0, player.maxMana);
+        player.mana = clamp(player.mana + 1, 0, player.maxMana);
         player.anim = { kind: 'block_perfect', ts: Date.now(), element: 'terra' };
         this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
         this.emitEvent({
           kind: 'combat_text',
           target: player.id,
           text: `+${sh} SHD`,
-          sub: 'GUARD +22 MP',
+          sub: 'GUARD +1 AP',
           color: '#7dd3fc',
         });
         this.advanceTurn(false);
@@ -1923,18 +2078,15 @@ class GameRoom {
     if (prog >= cStart && prog <= cEnd) {
       quality = 'counter';
       player.blocks += 1;
-      player.mana = clamp(player.mana + 18, 0, player.maxMana);
       player.anim = { kind: 'block_perfect', ts: now, element: 'volt' };
       this.emitEvent({ kind: 'sound', sound: 'parry', playerId: player.id });
     } else if (prog >= fStart && prog <= fEnd) {
       quality = 'full';
       player.blocks += 1;
-      player.mana = clamp(player.mana + 12, 0, player.maxMana);
       player.anim = { kind: 'block_perfect', ts: now, element: 'astral' };
       this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
     } else if (prog >= hStart && prog <= hEnd) {
       quality = 'half';
-      player.mana = clamp(player.mana + 6, 0, player.maxMana);
       player.anim = { kind: 'block_good', ts: now, element: 'terra' };
       this.emitEvent({ kind: 'sound', sound: 'shield', playerId: player.id });
     } else {
@@ -2071,7 +2223,7 @@ class GameRoom {
         const counterDmg = Math.max(10, Math.round(p.stats.atk * counterScale * (1 + p.stats.parryBonus / 100)));
         e.hp = Math.max(0, e.hp - counterDmg);
         p.totalDamage += counterDmg;
-        p.mana = clamp(p.mana + 15, 0, p.maxMana);
+        p.mana = clamp(p.mana + 1, 0, p.maxMana);
         this.emitEvent({
           kind: 'callout',
           text: atk.totalHits > 1 ? `ALL ${atk.totalHits} PERFECT!` : 'COUNTER!',
@@ -2478,8 +2630,27 @@ class GameRoom {
 
       // Active player Action Command timeout (only while executing a chosen move)
       for (const p of this.players.values()) {
-        if (!p.alive) continue;
-        if (p.actionCmd && now >= p.actionCmd.startedAt + p.actionCmd.durationMs) {
+        if (!p.alive || !p.actionCmd) continue;
+        const cmd = p.actionCmd;
+        const prog = clamp((now - cmd.startedAt) / cmd.durationMs, 0, 1);
+        if (cmd.pattern === 'double_block' && Array.isArray(cmd.blocks)) {
+          let changed = false;
+          for (let i = 0; i < cmd.blocks.length; i++) {
+            const blk = cmd.blocks[i];
+            if (!blk.resolved && prog > blk.goodEnd + 0.08) {
+              blk.resolved = true;
+              blk.grade = 'miss';
+              cmd.hits.push('miss');
+              changed = true;
+            }
+          }
+          if (changed && cmd.blocks.every((b) => b.resolved)) {
+            this.resolveActionCommand(p);
+            if (!this.enemy || this.enemy.hp <= 0) return;
+            continue;
+          }
+        }
+        if (now >= cmd.startedAt + cmd.durationMs) {
           this.resolveActionCommand(p);
           if (!this.enemy || this.enemy.hp <= 0) return;
         }
