@@ -442,7 +442,7 @@
     ctx.restore();
   }
 
-  function drawEnemy(ctx, enemy, x, y, scale, now) {
+  function drawEnemy(ctx, enemy, x, y, scale, now, isTarget = true) {
     if (!enemy) return;
     const t = now * 0.003;
     const bob = enemy.stunned ? Math.sin(now * 0.025) * 4 : Math.sin(t) * 6;
@@ -477,6 +477,17 @@
     ctx.beginPath();
     ctx.ellipse(0, 12, 58, 16, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Target selection ring (golden when targeted in multi-enemy fights)
+    if (isTarget) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(253,224,71,0.8)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 64, 19, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Subtle aura halo matching current Elemental Aura or Weakness
     const auraColor = enemy.aura ? ELEM_COLORS[enemy.aura.element] : weakColor;
@@ -699,30 +710,27 @@
 
     // Enemy attack indicator now lives strictly inside the unified bottom #timing-widget bar (same spot as attack bar!)
 
-    // Compact full enemy status anchored right above enemy on the stage
+    // Clean centered Name + HP bar right above enemy (no scrunched weakness text!)
     ctx.save();
-    const ebw = 128;
+    const ebw = 112;
     const ebx = -ebw / 2;
-    const eby = -162 + bob * 0.4;
+    const eby = -156 + bob * 0.4;
     const eHpRatio = Math.max(0, Math.min(1, (enemy.hp || 0) / Math.max(1, enemy.maxHp || 1)));
     const weakLabel = (enemy.weakElement || 'pyro').toUpperCase();
+    const weakIcons = { pyro: '🔥', cryo: '❄', volt: '⚡', terra: '◆', astral: '✦' };
+    const weakIcon = weakIcons[enemy.weakElement] || '✦';
 
-    // Name + Weakness header pill
     ctx.fillStyle = 'rgba(12,9,7,0.84)';
-    ctx.fillRect(ebx - 2, eby - 18, ebw + 4, 34);
-    ctx.strokeStyle = weakColor;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(ebx - 2, eby - 18, ebw + 4, 34);
+    ctx.fillRect(ebx - 2, eby - 16, ebw + 4, 31);
+    ctx.strokeStyle = isTarget ? '#fde047' : 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = isTarget ? 2 : 1.2;
+    ctx.strokeRect(ebx - 2, eby - 16, ebw + 4, 31);
 
     ctx.font = 'bold 9.5px Inter, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#f6eedf';
-    const shortName = enemy.name.length > 16 ? enemy.name.slice(0, 15) + '…' : enemy.name;
-    ctx.fillText(shortName, ebx + 3, eby - 6);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = weakColor;
-    ctx.fillText(`WEAK ${weakLabel}`, ebx + ebw - 3, eby - 6);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isTarget ? '#fef08a' : '#f6eedf';
+    const shortName = enemy.name.length > 17 ? enemy.name.slice(0, 16) + '…' : enemy.name;
+    ctx.fillText(shortName, 0, eby - 4);
 
     // HP bar
     ctx.fillStyle = '#291515';
@@ -746,13 +754,36 @@
       for (const st of statusTags.slice(0, 3)) {
         const tw = ctx.measureText(st.t).width + 8;
         ctx.fillStyle = st.c;
-        ctx.fillRect(sx, eby + 17, tw, 11);
+        ctx.fillRect(sx, eby + 16, tw, 11);
         ctx.textAlign = 'left';
         ctx.fillStyle = '#111';
-        ctx.fillText(st.t, sx + 4, eby + 25.5);
+        ctx.fillText(st.t, sx + 4, eby + 24.5);
         sx += tw + 3;
       }
     }
+
+    // Crisp Weakness Badge placed cleanly on the SIDE of the enemy character!
+    const wx = -96;
+    const wy = -88 + bob * 0.4;
+    const ww = 42;
+    const wh = 34;
+    ctx.fillStyle = 'rgba(12,9,7,0.88)';
+    ctx.beginPath();
+    ctx.roundRect(wx, wy, ww, wh, 7);
+    ctx.fill();
+    ctx.strokeStyle = weakColor;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.font = 'bold 7px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#d6c8b2';
+    ctx.fillText('WEAK', wx + ww / 2, wy + 10);
+    ctx.font = '13px Inter, sans-serif';
+    ctx.fillText(weakIcon, wx + ww / 2, wy + 24);
+    ctx.font = 'bold 6.5px Inter, sans-serif';
+    ctx.fillStyle = weakColor;
+    ctx.fillText(weakLabel, wx + ww / 2, wy + 31);
     ctx.restore();
 
     ctx.restore();
@@ -823,6 +854,17 @@
         age: 0,
         life: isAuto ? 0.75 : 1.15,
       });
+    }
+
+    hitTestEnemy(offsetX, offsetY) {
+      if (!this.enemyHitBoxes) return null;
+      for (let i = this.enemyHitBoxes.length - 1; i >= 0; i--) {
+        const hb = this.enemyHitBoxes[i];
+        const dx = offsetX - hb.x;
+        const dy = offsetY - hb.y;
+        if (dx * dx + dy * dy <= hb.r * hb.r) return hb.id;
+      }
+      return null;
     }
 
     resolveTargetPos(target) {
@@ -941,9 +983,29 @@
         drawHero(ctx, p, pos.x, pos.y, heroScale, serverNow, p.id === myId);
       }
 
-      // Draw Enemy
-      if (state.enemy) {
-        drawEnemy(ctx, state.enemy, isPortrait ? w * 0.73 : w * 0.72, floorY - 8, heroScale, serverNow);
+      // Draw Enemies (supports 1 or 2 enemies cleanly!)
+      const livingEnemies = (state.enemies && state.enemies.length > 0
+        ? state.enemies
+        : (state.enemy ? [state.enemy] : [])).filter((en) => en && en.hp > 0);
+      this.enemyHitBoxes = [];
+      const selectedId = state.selectedEnemyId || (state.enemy && state.enemy.id);
+
+      if (livingEnemies.length === 1) {
+        const en = livingEnemies[0];
+        const ex = isPortrait ? w * 0.72 : w * 0.72;
+        const ey = floorY - 8;
+        this.enemyHitBoxes.push({ id: en.id, x: ex, y: ey - 65 * heroScale, r: 75 * heroScale });
+        drawEnemy(ctx, en, ex, ey, heroScale, serverNow, true);
+      } else if (livingEnemies.length > 1) {
+        const slots = isPortrait
+          ? [{ x: w * 0.62, y: floorY - 46 }, { x: w * 0.80, y: floorY + 8 }]
+          : [{ x: w * 0.64, y: floorY - 44 }, { x: w * 0.82, y: floorY + 6 }];
+        livingEnemies.forEach((en, idx) => {
+          const sl = slots[idx] || slots[0];
+          const sc = heroScale * 0.86;
+          this.enemyHitBoxes.push({ id: en.id, x: sl.x, y: sl.y - 60 * sc, r: 68 * sc });
+          drawEnemy(ctx, en, sl.x, sl.y, sc, serverNow, en.id === selectedId);
+        });
       }
 
       // Update & draw particles

@@ -1043,8 +1043,22 @@
       }
     });
 
-    // Combat actions
-    $('arena-wrap').addEventListener('click', triggerPrimaryTimingInput);
+    // Combat actions (tap an enemy to target it in multi-enemy fights!)
+    $('arena-wrap').addEventListener('click', (e) => {
+      if (state && state.phase === 'combat' && renderer && !state.enemy?.attack && !getMe()?.actionCmd) {
+        const living = (state.enemies || []).filter((en) => en && en.hp > 0);
+        if (living.length > 1) {
+          const rect = $('battle-canvas').getBoundingClientRect();
+          const hitId = renderer.hitTestEnemy(e.clientX - rect.left, e.clientY - rect.top);
+          if (hitId && hitId !== state.selectedEnemyId) {
+            window.AudioFX.unlock();
+            send({ type: 'select_target', enemyId: hitId });
+            return;
+          }
+        }
+      }
+      triggerPrimaryTimingInput();
+    });
     $('timing-widget').addEventListener('click', (e) => {
       e.stopPropagation();
       triggerPrimaryTimingInput();

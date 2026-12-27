@@ -67,6 +67,11 @@ class GameRoom {
     this.turnActorId = null;
     this.turnRound = 1;
     this.turnDelayUntil = 0;
+    // Multi-enemy support
+    this.enemies = [];
+    this.selectedEnemyId = null;
+    this.activeAttackerId = null;
+    this.enemyTurnQueue = [];
     this.tickTimer = setInterval(() => this.tick(), 50);
   }
 
@@ -296,6 +301,18 @@ class GameRoom {
         this.handleBlockInput(p, msg.clientProgress);
         break;
       }
+      case 'select_target': {
+        if (this.phase === 'combat' && msg.enemyId) {
+          const found = this.enemies.find((en) => en.id === msg.enemyId && en.hp > 0);
+          if (found) {
+            this.selectedEnemyId = found.id;
+            this.enemy = found;
+            this.emitEvent({ kind: 'sound', sound: 'node_click', playerId: p.id });
+            this.broadcast();
+          }
+        }
+        break;
+      }
       case 'equip_item': {
         this.handleEquip(p, msg.itemId);
         break;
@@ -459,29 +476,11 @@ class GameRoom {
     this.broadcast();
   }
 
-  spawnEnemy(node) {
-    const tier = node.row + 1;
-    const partySize = Math.max(1, this.players.size);
-    const sizeScale = 1 + (partySize - 1) * 0.58;
-    const rowScale = 1 + node.row * 0.16;
-
-    let pool;
-    if (node.type === 'boss') {
-      pool = MONSTERS.boss;
-    } else if (node.type === 'elite') {
-      pool = MONSTERS.elite.filter((m) => m.biome === node.biomeId);
-      if (pool.length === 0) pool = MONSTERS.elite;
-    } else {
-      pool = MONSTERS.normal.filter((m) => m.biome === node.biomeId);
-      if (pool.length === 0) pool = MONSTERS.normal;
-    }
-
-    const template = pick(pool);
-    const maxHp = Math.round(template.baseHp * sizeScale * (node.type === 'boss' ? 1.0 : (0.9 + node.row * 0.08)));
+  createEnemyInstance(template, node, sizeScale, hpFactor = 1.0, suffix = '') {
+    const maxHp = Math.round(template.baseHp * sizeScale * (node.type === 'boss' ? 1.0 : (0.9 + node.row * 0.08)) * hpFactor);
     const atk = Math.round(template.atk * (0.92 + node.row * 0.06) * this.enemyAtkMult);
-
-    this.enemy = {
-      id: template.id + '_' + Date.now(),
+    return {
+      id: `${template.id}_${Date.now()}_${suffix || Math.random().toString(36).slice(2, 5)}`,
       templateId: template.id,
       name: template.name,
       tier: node.type, // normal | elite | boss
@@ -497,21 +496,62 @@ class GameRoom {
       weakIndex: 0,
       weakElement: template.weakCycle[0],
       weakRotateAt: Date.now() + 9500,
-      aura: null, // { element, expiresAt }
+      aura: null,
       vulnUntil: 0,
       burnUntil: 0,
       burnTickAt: 0,
       burnDmg: 0,
       stunUntil: 0,
       staggerUntil: 0,
-      // Attack windup state (Stick of Truth active block/parry!)
       nextAttackAt: Date.now() + 2600,
-      attack: null, // { id, name, isHeavy, isAoe, targetIds, startedAt, durationMs, flashStart, flashEnd, mult }
+      attack: null,
       castName: template.castName,
       castMult: template.castMult,
       attackCount: 0,
       anim: null,
     };
+  }
+
+  spawnEnemy(node) {
+    const partySize = Math.max(1, this.players.size);
+    const sizeScale = 1 + (partySize - 1) * 0.58;
+
+    let pool;
+    if (node.type === 'boss') {
+      pool = MONSTERS.boss;
+    } else if (node.type === 'elite') {
+      pool = MONSTERS.elite.filter((m) => m.biome === node.biomeId);
+      if (pool.length === 0) pool = MONSTERS.elite;
+    } else {
+      pool = MONSTERS.normal.filter((m) => m.biome === node.biomeId);
+      if (pool.length === 0) pool = MONSTERS.normal;
+    }
+
+    // Guarantee a 2-enemy stage on Floor 2 (row 1), and 50% of monster fights on rows >= 2!
+    const isMulti = node.type === 'monster' && (node.row === 1 || (node.row >= 2 && Math.random() < 0.5));
+    const count = isMulti ? 2 : 1;
+    const hpFactor = isMulti ? 0.62 : 1.0;
+
+    this.enemies = [];
+    const usedIds = new Set();
+    for (let i = 0; i < count; i++) {
+      const avail = pool.filter((m) => !usedIds.has(m.id));
+      const template = pick(avail.length > 0 ? avail : pool);
+      usedIds.add(template.id);
+      const inst = this.createEnemyInstance(template, node, sizeScale, hpFactor, `${i}`);
+      // Give second enemy a distinct starting weakness for tactical targeting!
+      if (i > 0 && inst.weakCycle.length > 1) {
+        inst.weakIndex = 1;
+        inst.weakElement = inst.weakCycle[1];
+      }
+      this.enemies.push(inst);
+    }
+
+    this.hadMultipleEnemies = count > 1;
+    this.enemyTurnQueue = [];
+    this.activeAttackerId = null;
+    this.enemy = this.enemies[0];
+    this.selectedEnemyId = this.enemy.id;
   }
 
   proceedToMap() {
@@ -521,6 +561,10 @@ class GameRoom {
     this.votes.clear();
     this.voteDeadline = 0;
     this.enemy = null;
+    this.enemies = [];
+    this.selectedEnemyId = null;
+    this.activeAttackerId = null;
+    this.enemyTurnQueue = [];
     this.autoAdvanceAt = 0;
     this.phase = 'map';
     this.broadcast();
@@ -543,9 +587,33 @@ class GameRoom {
     this.turnQueue = [...humans, ...bots];
   }
 
+  livingEnemies() {
+    return (this.enemies || []).filter((en) => en && en.hp > 0);
+  }
+
+  ensureValidTarget() {
+    const living = this.livingEnemies();
+    if (living.length === 0) {
+      this.enemy = null;
+      this.selectedEnemyId = null;
+      return null;
+    }
+    const curr = living.find((en) => en.id === this.selectedEnemyId);
+    if (curr) {
+      this.enemy = curr;
+      return curr;
+    }
+    this.enemy = living[0];
+    this.selectedEnemyId = this.enemy.id;
+    return this.enemy;
+  }
+
   startNextRound() {
-    if (!this.enemy || this.enemy.hp <= 0 || this.phase !== 'combat') return;
+    if (this.phase !== 'combat') return;
+    if (!this.ensureValidTarget()) return;
     this.turnRound += 1;
+    this.activeAttackerId = null;
+    this.enemyTurnQueue = [];
 
     // Decrement turn-based cooldowns by 1 round
     for (const p of this.players.values()) {
@@ -555,17 +623,21 @@ class GameRoom {
       p.blockState = null;
     }
 
-    // Rotate enemy weakness every 2 rounds
+    // Rotate enemy weaknesses every 2 rounds
     if (this.turnRound % 2 === 1) {
-      const e = this.enemy;
-      e.weakIndex = (e.weakIndex + 1) % e.weakCycle.length;
-      e.weakElement = e.weakCycle[e.weakIndex];
-      this.emitEvent({
-        kind: 'callout',
-        text: `WEAK: ${ELEMENTS[e.weakElement].name.toUpperCase()}`,
-        sub: `ROUND ${this.turnRound}`,
-        color: ELEMENTS[e.weakElement].color,
-      });
+      for (const en of this.livingEnemies()) {
+        en.weakIndex = (en.weakIndex + 1) % en.weakCycle.length;
+        en.weakElement = en.weakCycle[en.weakIndex];
+      }
+      const lead = this.enemy;
+      if (lead) {
+        this.emitEvent({
+          kind: 'callout',
+          text: `ROUND ${this.turnRound}`,
+          sub: 'WEAKNESSES SHIFTED!',
+          color: ELEMENTS[lead.weakElement].color,
+        });
+      }
     }
 
     this.buildTurnQueue();
@@ -573,7 +645,8 @@ class GameRoom {
   }
 
   advanceTurn(immediate = false) {
-    if (!this.enemy || this.enemy.hp <= 0 || this.phase !== 'combat') return;
+    if (this.phase !== 'combat') return;
+    if (!this.ensureValidTarget()) return;
     const now = Date.now();
 
     if (!immediate) {
@@ -588,6 +661,7 @@ class GameRoom {
       const actor = this.players.get(nextId);
       if (!actor || !actor.alive) continue;
       this.turnActorId = actor.id;
+      this.activeAttackerId = null;
       if (actor.isBot) {
         this.turnPhase = 'bot';
         this.turnDelayUntil = now + 520;
@@ -599,7 +673,10 @@ class GameRoom {
       return;
     }
 
-    // All living heroes acted -> Enemy Turn!
+    // All living heroes acted -> queue every living enemy sequentially!
+    if (this.enemyTurnQueue.length === 0) {
+      this.enemyTurnQueue = this.livingEnemies().map((en) => en.id);
+    }
     this.turnActorId = 'enemy';
     this.turnPhase = 'enemy';
     this.startEnemyTurn();
@@ -641,8 +718,22 @@ class GameRoom {
   }
 
   startEnemyTurn() {
-    const e = this.enemy;
-    if (!e || e.hp <= 0 || this.phase !== 'combat') return;
+    // Pick next living enemy from queue (or fallback to current target)
+    let attacker = null;
+    while (this.enemyTurnQueue && this.enemyTurnQueue.length > 0) {
+      const id = this.enemyTurnQueue.shift();
+      const found = this.enemies.find((en) => en.id === id && en.hp > 0);
+      if (found) {
+        attacker = found;
+        break;
+      }
+    }
+    if (!attacker) attacker = this.ensureValidTarget();
+    if (!attacker || attacker.hp <= 0 || this.phase !== 'combat') return;
+
+    this.activeAttackerId = attacker.id;
+    this.enemy = attacker;
+    const e = attacker;
     const now = Date.now();
 
     // Burn DoT ticks at the start of enemy's turn
@@ -1160,6 +1251,15 @@ class GameRoom {
       playerId: player.id,
       quality,
     });
+
+    // Snap immediately to the next hit / round as soon as targeted human players press BLOCK!
+    const waitingHumans = atk.targetIds
+      .map((id) => this.players.get(id))
+      .filter((pl) => pl && pl.alive && !pl.isBot && !(pl.blockState && pl.blockState.attackId === atk.id));
+    if (waitingHumans.length === 0) {
+      this.resolveEnemyAttack();
+      return;
+    }
     this.broadcast();
   }
 
@@ -1297,7 +1397,21 @@ class GameRoom {
       return;
     }
 
-    // Brief beat, then start the next round!
+    // If another living enemy still needs to act this round, queue it next!
+    const nextEnemyIds = (this.enemyTurnQueue || []).filter((id) => this.enemies.find((en) => en.id === id && en.hp > 0));
+    if (nextEnemyIds.length > 0) {
+      this.enemyTurnQueue = nextEnemyIds;
+      this.turnPhase = 'pause';
+      this.turnActorId = 'enemy';
+      this.pendingRoundReset = false;
+      this.turnDelayUntil = Date.now() + 550;
+      this.broadcast();
+      return;
+    }
+
+    // All enemies acted -> start the next round!
+    this.activeAttackerId = null;
+    this.ensureValidTarget();
     this.turnPhase = 'pause';
     this.turnActorId = null;
     this.pendingRoundReset = true;
@@ -1306,8 +1420,26 @@ class GameRoom {
   }
 
   handleEnemyDefeated() {
-    const node = this.currentNode;
     this.enemyCountCleared += 1;
+
+    // Check if other enemies are still standing!
+    const remaining = this.livingEnemies();
+    if (remaining.length > 0) {
+      this.enemyTurnQueue = (this.enemyTurnQueue || []).filter((id) => remaining.some((r) => r.id === id));
+      this.ensureValidTarget();
+      this.emitEvent({ kind: 'sound', sound: 'break' });
+      this.emitEvent({
+        kind: 'callout',
+        text: 'KO!',
+        sub: `${remaining.length} FOE${remaining.length > 1 ? 'S' : ''} REMAIN`,
+        color: '#fbbf24',
+      });
+      this.advanceTurn(false);
+      this.broadcast();
+      return;
+    }
+
+    const node = this.currentNode;
     const tier = (node?.row || 0) + 1;
     const isBoss = node?.type === 'boss';
     const isElite = node?.type === 'elite';
@@ -1327,9 +1459,10 @@ class GameRoom {
 
     // Generate randomized weapon/armor loot drops for every human player
     this.lootDrops.clear();
-    // Award XP & Shards to every party member
-    const shardsGain = isElite ? 34 + tier * 5 : 18 + tier * 4;
-    const xpGain = isElite ? 115 + tier * 30 : 65 + tier * 20;
+    // Award XP & Shards (+35% bonus XP for multi-enemy encounters!)
+    const shardsGain = (isElite ? 34 + tier * 5 : 18 + tier * 4) + (this.hadMultipleEnemies ? 10 : 0);
+    const baseXp = isElite ? 115 + tier * 30 : 65 + tier * 20;
+    const xpGain = this.hadMultipleEnemies ? Math.round(baseXp * 1.35) : baseXp;
     const xpResults = new Map();
 
     for (const p of this.players.values()) {
@@ -1738,7 +1871,21 @@ class GameRoom {
       turnActorId: this.turnActorId,
       turnRound: this.turnRound,
       turnQueue: this.turnQueue,
+      selectedEnemyId: this.selectedEnemyId,
+      activeAttackerId: this.activeAttackerId,
       players,
+      enemies: (this.enemies || []).map((en) => ({
+        ...en,
+        stunned: now < en.stunUntil || Boolean(en.skipNextTurn),
+        staggered: now < en.staggerUntil,
+        vuln: now < en.vulnUntil,
+        burning: now < en.burnUntil,
+        aura: en.aura && now < en.aura.expiresAt ? en.aura : null,
+        attack: en.attack ? {
+          ...en.attack,
+          progress: clamp((now - en.attack.startedAt) / en.attack.durationMs, 0, 1),
+        } : null,
+      })),
       enemy: this.enemy ? {
         ...this.enemy,
         stunned: now < this.enemy.stunUntil || Boolean(this.enemy.skipNextTurn),
