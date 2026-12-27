@@ -643,10 +643,12 @@
       widget.classList.remove('hidden');
       widget.style.borderColor = '#ef4444';
       widget.style.boxShadow = '0 10px 28px rgba(0,0,0,0.72), 0 0 22px rgba(239,68,68,0.45)';
+      const perfNow = atk.perfectsByPlayer?.[myId] || 0;
+      const comboInfo = atk.totalHits > 1 ? ` · ★ ${perfNow}/${atk.totalHits}` : '';
       $('timing-skill').textContent = `🛡 ${atk.name}`;
       $('timing-prompt').textContent = me.blockState
-        ? (me.blockState.quality === 'counter' ? 'COUNTER READY!' : (me.blockState.quality === 'full' ? 'FULL BLOCK!' : 'BRACED!'))
-        : '50% · FULL · COUNTER';
+        ? (me.blockState.quality === 'counter' ? `PERFECT!${comboInfo}` : (me.blockState.quality === 'full' ? `FULL BLOCK!${comboInfo}` : `50% BLOCK${comboInfo}`))
+        : `50% · FULL · PERFECT${comboInfo}`;
 
       const hStart = atk.halfStart ?? 0.46;
       const hEnd = atk.halfEnd ?? 0.90;

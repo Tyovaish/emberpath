@@ -1303,6 +1303,41 @@ class GameRoom {
     this.startEnemyTurn();
   }
 
+  buildEnemyAttackHit(e, now, { baseId, name, isHeavy, isAoe, targetIds, hitIndex, totalHits, mult, perfectsByPlayer }) {
+    // Varied blocking patterns so each hit feels distinct & complex!
+    const patterns = [
+      { half: [0.42, 0.86], full: [0.58, 0.78], perf: [0.65, 0.71], ms: 1650 },
+      { half: [0.28, 0.70], full: [0.40, 0.58], perf: [0.45, 0.51], ms: 1480 },
+      { half: [0.50, 0.92], full: [0.66, 0.86], perf: [0.76, 0.82], ms: 1380 },
+      { half: [0.34, 0.78], full: [0.50, 0.68], perf: [0.54, 0.60], ms: 1420 },
+    ];
+    const pat = patterns[(hitIndex + e.attackCount) % patterns.length];
+    const hitMult = mult / Math.max(1, totalHits * 0.82);
+
+    return {
+      id: `${baseId}_h${hitIndex}`,
+      baseId,
+      name: totalHits > 1 ? `${name} (${hitIndex + 1}/${totalHits})` : name,
+      isHeavy,
+      isAoe,
+      targetIds,
+      hitIndex,
+      totalHits,
+      startedAt: now,
+      durationMs: hitIndex === 0 ? Math.max(1650, pat.ms + 250) : pat.ms,
+      halfStart: pat.half[0],
+      halfEnd: pat.half[1],
+      fullStart: pat.full[0],
+      fullEnd: pat.full[1],
+      counterStart: pat.perf[0],
+      counterEnd: pat.perf[1],
+      flashStart: pat.full[0],
+      flashEnd: pat.full[1],
+      mult: hitMult,
+      perfectsByPlayer: perfectsByPlayer || {},
+    };
+  }
+
   startEnemyTurn() {
     const e = this.enemy;
     if (!e || e.hp <= 0 || this.phase !== 'combat') return;
@@ -1342,26 +1377,26 @@ class GameRoom {
     const isHeavy = e.attackCount % 2 === 0;
     const isAoe = isHeavy && (e.tier === 'boss' || e.tier === 'elite' || Math.random() < 0.6);
     const targetIds = isAoe ? aliveIds : [pick(aliveIds)];
-    const durationMs = isHeavy ? 2450 : 2100;
-    e.attack = {
-      id: 'atk_' + now,
+    const totalHits = e.tier === 'boss'
+      ? 3
+      : e.tier === 'elite'
+        ? (e.attackCount % 2 === 0 ? 3 : 2)
+        : (e.attackCount % 3 === 0 ? 3 : (e.attackCount % 2 === 0 ? 2 : 1));
+
+    const perfectsByPlayer = {};
+    for (const id of targetIds) perfectsByPlayer[id] = 0;
+
+    e.attack = this.buildEnemyAttackHit(e, now, {
+      baseId: 'atk_' + now,
       name: isHeavy ? e.castName : 'Savage Strike',
       isHeavy,
       isAoe,
       targetIds,
-      startedAt: now,
-      durationMs,
-      // 3-tier Block zones: 50% reduction -> Full Block (0 dmg) -> Counter sliver (0 dmg + counterattack)
-      halfStart: 0.46,
-      halfEnd: 0.90,
-      fullStart: 0.62,
-      fullEnd: 0.82,
-      counterStart: 0.69,
-      counterEnd: 0.75,
-      flashStart: 0.62,
-      flashEnd: 0.82,
+      hitIndex: 0,
+      totalHits,
       mult: isHeavy ? e.castMult : 1.0,
-    };
+      perfectsByPlayer,
+    });
     this.emitEvent({
       kind: 'sound',
       sound: isHeavy ? 'boss_windup' : 'enemy_windup',
@@ -1847,26 +1882,14 @@ class GameRoom {
       }
 
       if (blockQuality === 'counter') {
+        atk.perfectsByPlayer[p.id] = (atk.perfectsByPlayer[p.id] || 0) + 1;
         this.emitEvent({
           kind: 'combat_text',
           target: p.id,
-          text: 'BLOCKED 0',
-          sub: 'COUNTER!',
+          text: 'PERFECT!',
+          sub: atk.totalHits > 1 ? `${atk.perfectsByPlayer[p.id]}/${atk.totalHits}` : 'BLOCKED 0',
           color: '#fef08a',
         });
-        if (e.hp > 0 && p.alive) {
-          const counterDmg = Math.max(8, Math.round(p.stats.atk * 0.85 * (1 + p.stats.parryBonus / 100)));
-          e.hp = Math.max(0, e.hp - counterDmg);
-          p.totalDamage += counterDmg;
-          this.emitEvent({
-            kind: 'combat_text',
-            target: 'enemy',
-            text: `${counterDmg}`,
-            sub: 'COUNTER!',
-            color: '#fbbf24',
-            element: 'volt',
-          });
-        }
         continue;
       }
 
@@ -1908,16 +1931,67 @@ class GameRoom {
       });
     }
 
-    if (e.hp <= 0) {
-      this.handleEnemyDefeated();
-      return;
-    }
-
-    const anyAlive = Array.from(this.players.values()).some((p) => p.alive);
-    if (!anyAlive) {
+    const anyAliveAfterHit = Array.from(this.players.values()).some((p) => p.alive);
+    if (!anyAliveAfterHit) {
       this.phase = 'defeat';
       this.emitEvent({ kind: 'sound', sound: 'defeat' });
       this.broadcast();
+      return;
+    }
+
+    // If enemy has more hits left in this combo, immediately queue the next hit!
+    if (atk.hitIndex + 1 < atk.totalHits && e.hp > 0) {
+      const stillAliveTargets = atk.targetIds.filter((id) => this.players.get(id)?.alive);
+      if (stillAliveTargets.length > 0) {
+        for (const p of this.players.values()) p.blockState = null;
+        e.attack = this.buildEnemyAttackHit(e, Date.now(), {
+          baseId: atk.baseId,
+          name: atk.name.replace(/ \(\d+\/\d+\)$/, ''),
+          isHeavy: atk.isHeavy,
+          isAoe: atk.isAoe,
+          targetIds: stillAliveTargets,
+          hitIndex: atk.hitIndex + 1,
+          totalHits: atk.totalHits,
+          mult: atk.mult * Math.max(1, atk.totalHits * 0.82),
+          perfectsByPlayer: atk.perfectsByPlayer,
+        });
+        this.emitEvent({ kind: 'sound', sound: 'enemy_windup' });
+        this.broadcast();
+        return;
+      }
+    }
+
+    // Combo finished! Anyone who landed ALL PERFECTS gets a MASSIVE COUNTER ATTACK!
+    for (const targetId of atk.targetIds) {
+      const p = this.players.get(targetId);
+      if (!p || !p.alive) continue;
+      const perfCount = atk.perfectsByPlayer?.[p.id] || 0;
+      if (perfCount >= atk.totalHits && e.hp > 0) {
+        const counterScale = 0.85 + (atk.totalHits - 1) * 0.35;
+        const counterDmg = Math.max(10, Math.round(p.stats.atk * counterScale * (1 + p.stats.parryBonus / 100)));
+        e.hp = Math.max(0, e.hp - counterDmg);
+        p.totalDamage += counterDmg;
+        p.mana = clamp(p.mana + 15, 0, p.maxMana);
+        this.emitEvent({
+          kind: 'callout',
+          text: atk.totalHits > 1 ? `ALL ${atk.totalHits} PERFECT!` : 'COUNTER!',
+          sub: 'COUNTER ATTACK!',
+          color: '#fef08a',
+        });
+        this.emitEvent({
+          kind: 'combat_text',
+          target: 'enemy',
+          text: `${counterDmg}`,
+          sub: 'COUNTER!',
+          color: '#fbbf24',
+          element: 'volt',
+        });
+        this.emitEvent({ kind: 'sound', sound: 'parry', playerId: p.id });
+      }
+    }
+
+    if (e.hp <= 0) {
+      this.handleEnemyDefeated();
       return;
     }
 

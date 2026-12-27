@@ -695,37 +695,7 @@
       }
     }
 
-    // Stick of Truth ACTIVE BLOCK GLINT on enemy attack!
-    if (enemy.attack) {
-      const p = enemy.attack.progress || 0;
-      const inWindow = p >= enemy.attack.flashStart && p <= enemy.attack.flashEnd;
-      const gx = -56;
-      const gy = -72 + bob * 0.4;
-      const targetR = 22;
-      const currR = targetR + Math.max(0, (1 - Math.min(1.05, p / enemy.attack.flashEnd)) * 68);
-
-      ctx.save();
-      ctx.strokeStyle = inWindow ? '#fef08a' : 'rgba(239,68,68,0.85)';
-      ctx.lineWidth = inWindow ? 5 : 3;
-      ctx.beginPath();
-      ctx.arc(gx, gy, targetR, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = inWindow ? '#fbbf24' : '#f97316';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(gx, gy, currR, 0, Math.PI * 2);
-      ctx.stroke();
-
-      if (inWindow) {
-        drawStarburst(ctx, gx, gy, 48, 14, 8, '#fef08a', 0.95);
-        ctx.font = 'bold 14px Cinzel, serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#fff';
-        ctx.fillText('BLOCK!', gx, gy + 44);
-      }
-      ctx.restore();
-    }
+    // Enemy attack indicator now lives strictly inside the unified bottom #timing-widget bar (same spot as attack bar!)
 
     // Compact HP bar anchored right above enemy on the stage
     ctx.save();
