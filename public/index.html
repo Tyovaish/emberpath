@@ -43,6 +43,9 @@
         <button id="btn-install" class="hud-btn hidden" type="button" title="Install Emberpath as an App">
           ⬇ Install
         </button>
+        <button id="btn-tree" class="hud-btn" type="button" title="Elemental Skill Tree">
+          <span>✦</span> Tree <span class="badge-dot hidden" id="tree-badge"></span>
+        </button>
         <button id="btn-gear" class="hud-btn" type="button">
           <span>⚔</span> Gear <span class="badge-dot hidden" id="loot-badge"></span>
         </button>
@@ -72,54 +75,26 @@
           </div>
 
           <div class="class-section">
-            <span class="section-label">Choose Your Class</span>
-            <div class="class-grid" id="class-grid">
-              <button class="class-card active" data-class="bladecaster" type="button">
-                <div class="class-card-head">
-                  <span class="class-gem" style="background:#f97316"></span>
-                  <strong>Bladecaster</strong>
-                  <span class="class-role">Duelist</span>
-                </div>
-                <p>Swift weapon-flash blades &amp; double-strike frost combos.</p>
-                <div class="class-elements">
-                  <span>🔥</span><span>❄</span><span>⚡</span><span>✦</span>
-                </div>
-              </button>
-              <button class="class-card" data-class="stormweaver" type="button">
-                <div class="class-card-head">
-                  <span class="class-gem" style="background:#38bdf8"></span>
-                  <strong>Stormweaver</strong>
-                  <span class="class-role">Mage</span>
-                </div>
-                <p>Overcharged elemental bursts &amp; chain reaction mastery.</p>
-                <div class="class-elements">
-                  <span>🔥</span><span>⚡</span><span>❄</span><span>✦</span>
-                </div>
-              </button>
-              <button class="class-card" data-class="ironwarden" type="button">
-                <div class="class-card-head">
-                  <span class="class-gem" style="background:#84cc16"></span>
-                  <strong>Ironwarden</strong>
-                  <span class="class-role">Vanguard</span>
-                </div>
-                <p>Heavy cast-breaking slams, parries, &amp; party shields.</p>
-                <div class="class-elements">
-                  <span>◆</span><span>🔥</span><span>❄</span><span>⚡</span>
-                </div>
-              </button>
+            <span class="section-label">Elemental Skill Tree (No Classes)</span>
+            <p class="muted-note" style="margin:2px 0 8px">Every hero starts as an <strong>Adventurer</strong>. Level up to earn <strong>Skill Points</strong> and unlock abilities across 5 elements:</p>
+            <div class="elem-path-strip">
+              <span style="color:#f97316">🔥 Pyro · Burn</span>
+              <span style="color:#38bdf8">❄ Cryo · Freeze</span>
+              <span style="color:#eab308">⚡ Volt · AoE</span>
+              <span style="color:#84cc16">◆ Terra · Heal</span>
+              <span style="color:#f43f5e">✦ Astral · Buffs</span>
             </div>
           </div>
 
           <div class="companion-row">
             <div>
-              <span class="section-label">AI Party Companions</span>
-              <span class="muted-note">Fill empty slots so you can co-op immediately — real friends can join anytime!</span>
+              <span class="section-label">Party Size (Max 3 Players)</span>
+              <span class="muted-note">Bring up to 2 AI companions — or invite co-op friends!</span>
             </div>
             <div class="stepper" id="companion-stepper">
               <button type="button" data-count="0">Solo</button>
               <button type="button" data-count="1">+1</button>
               <button type="button" data-count="2" class="active">+2</button>
-              <button type="button" data-count="3">+3</button>
             </div>
           </div>
 
@@ -170,7 +145,6 @@
         <div class="map-legend">
           <span><b class="leg-dot monster">⚔</b> Monster</span>
           <span><b class="leg-dot elite">☠</b> Elite</span>
-          <span><b class="leg-dot campfire">🔥</b> Camp &amp; Forge</span>
           <span><b class="leg-dot treasure">💎</b> Treasure</span>
           <span><b class="leg-dot event">❓</b> Event</span>
           <span><b class="leg-dot boss">👑</b> Spire Boss</span>
@@ -256,6 +230,9 @@
             <span class="skill-meta">+Shd +AP</span>
           </button>
         </div>
+
+        <!-- State 1b: Pick ally to heal for single-target healing spells -->
+        <div id="dock-heal-target" class="dock-contextual dock-heal hidden"></div>
 
         <!-- State 2: BIG STOP! button pops up during your attack -->
         <div id="dock-stop-panel" class="dock-contextual hidden">
@@ -448,6 +425,21 @@
           <h3>Loot Affixes Matter</h3>
           <p class="muted-note">Items roll bonus <strong>Timing Window (+ms)</strong> to widen your golden glint sweet spot, <strong>Elemental Dmg %</strong>, <strong>Break Bonus %</strong>, <strong>Cooldown Haste</strong>, and <strong>Lifesteal</strong> — and visibly change your hero's weapon &amp; armor on stage!</p>
         </div>
+      </div>
+    </aside>
+
+    <!-- ELEMENTAL SKILL TREE DRAWER -->
+    <aside id="tree-modal" class="drawer-overlay hidden">
+      <div class="gear-drawer tree-drawer">
+        <div class="drawer-head">
+          <div>
+            <span class="eyebrow">ELEMENTAL SKILL TREE</span>
+            <h2>Master the Elements <span id="tree-sp-pill" class="sp-pill">1 SP</span></h2>
+          </div>
+          <button id="btn-close-tree" class="hud-btn" type="button">✕ Close</button>
+        </div>
+        <p class="muted-note" style="margin-bottom:8px">Spend Skill Points earned on level-up to unlock passives &amp; active skills (max 3 equipped). Tap an unlocked skill to re-equip it!</p>
+        <div id="tree-branches" class="tree-branches"></div>
       </div>
     </aside>
 

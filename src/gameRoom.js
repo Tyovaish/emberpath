@@ -7,6 +7,7 @@ const {
   CLASSES,
   WEAPON_PROFILES,
   LEVEL_UP_POOL,
+  SKILL_TREE,
   xpForNextLevel,
   COMPANION_PRESETS,
   MONSTERS,
@@ -92,7 +93,7 @@ class GameRoom {
     if (player && Array.isArray(player.customSkills) && player.customSkills.length > 0) {
       return player.customSkills.slice(0, 3);
     }
-    const cls = CLASSES[player?.classId] || CLASSES.bladecaster;
+    const cls = CLASSES[player?.classId] || CLASSES.adventurer;
     return cls.skills.slice(0, 3);
   }
 
@@ -106,7 +107,7 @@ class GameRoom {
   }
 
   computeStats(player) {
-    const cls = CLASSES[player.classId] || CLASSES.bladecaster;
+    const cls = CLASSES[player.classId] || CLASSES.adventurer;
     const w = player.equipped.weapon;
     const a = player.equipped.armor;
     const affixes = [...(w?.affixes || []), ...(a?.affixes || [])];
@@ -143,7 +144,7 @@ class GameRoom {
   }
 
   createPlayerObj({ id, name, classId, isBot = false }) {
-    const validClass = CLASSES[classId] ? classId : 'bladecaster';
+    const validClass = CLASSES[classId] ? classId : 'adventurer';
     const cls = CLASSES[validClass];
     const loadout = generateStarterLoadout(cls);
     const p = {
@@ -155,6 +156,8 @@ class GameRoom {
       level: 1,
       xp: 0,
       xpToNext: xpForNextLevel(1),
+      skillPoints: isBot ? 0 : 1,
+      unlockedNodes: [],
       traits: [],
       customSkills: cls.skills.slice(0, 3).map((s) => ({ ...s })),
       hp: 0,
@@ -230,9 +233,9 @@ class GameRoom {
   }
 
   syncCompanions(targetCount) {
-    const desired = clamp(targetCount, 0, 3);
-    // Cap total party at 4
-    const maxBots = Math.max(0, 4 - this.humanPlayers().length);
+    const desired = clamp(targetCount, 0, 2);
+    // Cap total party at 3
+    const maxBots = Math.max(0, 3 - this.humanPlayers().length);
     const actualDesired = Math.min(desired, maxBots);
     const currentBots = this.botPlayers();
 
@@ -312,7 +315,7 @@ class GameRoom {
         break;
       }
       case 'cast_skill': {
-        this.handleCastSkill(p, msg.skillId);
+        this.handleCastSkill(p, msg.skillId, msg.targetAllyId);
         break;
       }
       case 'basic_attack': {
@@ -371,6 +374,10 @@ class GameRoom {
         this.handlePickLevelUp(p, msg.choiceId, msg.slotIndex);
         break;
       }
+      case 'unlock_tree_node': {
+        this.handleUnlockTreeNode(p, msg.nodeId, msg.slotIndex);
+        break;
+      }
       case 'return_map': {
         if (['loot', 'campfire', 'event', 'treasure'].includes(this.phase)) {
           if (this.phase === 'loot') {
@@ -389,6 +396,59 @@ class GameRoom {
       default:
         break;
     }
+  }
+
+  handleUnlockTreeNode(player, nodeId, slotIndex) {
+    if (!nodeId || !SKILL_TREE) return;
+    let found = null;
+    for (const branch of Object.values(SKILL_TREE)) {
+      const n = branch.find((x) => x.id === nodeId);
+      if (n) { found = n; break; }
+    }
+    if (!found) return;
+    if (!player.unlockedNodes) player.unlockedNodes = [];
+    if (player.unlockedNodes.includes(found.id)) {
+      // Allow re-equipping an already-unlocked skill node into a slot!
+      if (found.kind === 'skill' && found.skill) {
+        if (!Array.isArray(player.customSkills) || player.customSkills.length === 0) {
+          player.customSkills = this.getPlayerSkills(player).map((s) => ({ ...s }));
+        }
+        const targetSlot = clamp(typeof slotIndex === 'number' ? slotIndex : (found.replaceSlot ?? 0), 0, 2);
+        player.customSkills[targetSlot] = { ...found.skill, key: String(targetSlot + 1) };
+        this.sendTo(player.id, { type: 'toast', text: `Equipped ${found.name} in slot ${targetSlot + 1}!` });
+        this.emitEvent({ kind: 'sound', sound: 'equip', playerId: player.id });
+        this.broadcast();
+      }
+      return;
+    }
+    if (found.requires && !player.unlockedNodes.includes(found.requires)) {
+      this.sendTo(player.id, { type: 'toast', text: 'Unlock the previous tier first!' });
+      return;
+    }
+    const cost = found.cost || 1;
+    if ((player.skillPoints || 0) < cost) {
+      this.sendTo(player.id, { type: 'toast', text: `Need ${cost} Skill Point!` });
+      return;
+    }
+    player.skillPoints -= cost;
+    player.unlockedNodes.push(found.id);
+
+    if (found.kind === 'trait' && found.traitId) {
+      if (!player.traits) player.traits = [];
+      if (!player.traits.includes(found.traitId)) player.traits.push(found.traitId);
+      this.refreshPlayerStats(player, true);
+      if (found.traitId === 'iron_resolve') player.hp = Math.min(player.maxHp, player.hp + 45);
+      this.sendTo(player.id, { type: 'toast', text: `Unlocked trait: ${found.name}!` });
+    } else if (found.kind === 'skill' && found.skill) {
+      if (!Array.isArray(player.customSkills) || player.customSkills.length === 0) {
+        player.customSkills = this.getPlayerSkills(player).map((s) => ({ ...s }));
+      }
+      const targetSlot = clamp(typeof slotIndex === 'number' ? slotIndex : (found.replaceSlot ?? 0), 0, 2);
+      player.customSkills[targetSlot] = { ...found.skill, key: String(targetSlot + 1) };
+      this.sendTo(player.id, { type: 'toast', text: `Unlocked ${found.name} (Slot ${targetSlot + 1})!` });
+    }
+    this.emitEvent({ kind: 'sound', sound: 'loot_fanfare', playerId: player.id });
+    this.broadcast();
   }
 
   generateLevelUpChoices(player) {
@@ -1097,7 +1157,7 @@ class GameRoom {
     this.broadcast();
   }
 
-  handleCastSkill(player, skillId) {
+  handleCastSkill(player, skillId, targetAllyId = null) {
     if (this.phase !== 'combat' || !this.enemy || !player.alive) return;
     if (player.actionCmd) return;
     if (this.turnPhase !== 'player' || this.turnActorId !== player.id) return;
@@ -1136,6 +1196,7 @@ class GameRoom {
       movingCenter: Boolean(skill.movingCenter),
     });
     player.actionCmd.apSpent = cost;
+    if (targetAllyId) player.actionCmd.targetAllyId = targetAllyId;
     player.anim = { kind: 'windup', ts: now, element: skill.element };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
     this.broadcast();
@@ -1301,6 +1362,23 @@ class GameRoom {
           this.emitEvent({ kind: 'callout', text: 'AEGIS HYMN!', sub: `+${shAmt} SHD · -25% DMG`, color: '#7dd3fc' });
           this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${shAmt} SHD`, sub: `DEF +${turns}T`, color: '#7dd3fc' });
           this.emitEvent({ kind: 'sound', sound: 'shield' });
+        } else if (isFirstHit && skill.type === 'single_heal') {
+          const healAmt = Math.round((player.stats.atk * (skill.healMult || 3.1) + 32) * timingMult);
+          const living = Array.from(this.players.values()).filter((a) => a.alive);
+          const chosenAlly = (cmd.targetAllyId && living.find((a) => a.id === cmd.targetAllyId))
+            || living.sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0]
+            || player;
+          if (chosenAlly && chosenAlly.alive) {
+            chosenAlly.hp = clamp(chosenAlly.hp + healAmt, 0, chosenAlly.maxHp);
+            this.emitEvent({
+              kind: 'combat_text',
+              target: chosenAlly.id,
+              text: `+${healAmt} HP`,
+              sub: isPerfect ? 'PERFECT MEND!' : (isGood ? 'HEALED!' : 'MENDED'),
+              color: '#4ade80',
+            });
+            this.emitEvent({ kind: 'sound', sound: 'heal' });
+          }
         } else if (isFirstHit && skill.type === 'party_heal') {
           const healAmt = Math.round((player.stats.atk * skill.healMult + 28) * timingMult);
           for (const ally of this.players.values()) {
@@ -1344,39 +1422,45 @@ class GameRoom {
 
         // Only strike enemy if the skill has offensive multiplier > 0
         if ((skill.mult || 0) > 0) {
-          let effMult = skill.mult;
-          if (skill.spendAllAp && (cmd.apSpent || 0) > 0) {
-            effMult = 1.0 + 0.65 * cmd.apSpent;
-          }
-          if (skill.scalePerBurnStack && this.enemy) {
-            const stacks = this.enemy.burnStacks || 0;
-            if (stacks > 0) {
-              effMult *= (1 + stacks * skill.scalePerBurnStack);
-              this.emitEvent({ kind: 'callout', text: `RUPTURE ×${stacks}!`, sub: `+${Math.round(stacks * skill.scalePerBurnStack * 100)}% BURN DMG`, color: '#fb923c' });
+          const targets = skill.isAoe ? [...this.livingEnemies()] : [this.enemy].filter(Boolean);
+          for (const tgt of targets) {
+            if (!tgt || tgt.hp <= 0) continue;
+            let effMult = skill.mult;
+            if (skill.spendAllAp && (cmd.apSpent || 0) > 0) {
+              effMult = 1.0 + 0.65 * cmd.apSpent;
             }
-          }
-          if (skill.bonusVsFrozen && this.enemy && (this.enemy.freezeTurns || 0) > 0) {
-            effMult *= skill.bonusVsFrozen;
-          }
-          if (skill.applyVuln && grade !== 'miss' && this.enemy) {
-            this.enemy.vulnUntil = Math.max(this.enemy.vulnUntil || 0, Date.now() + 8000);
-          }
+            if (skill.scalePerBurnStack) {
+              const stacks = tgt.burnStacks || 0;
+              if (stacks > 0) {
+                effMult *= (1 + stacks * skill.scalePerBurnStack);
+                this.emitEvent({ kind: 'callout', text: `RUPTURE ×${stacks}!`, sub: `+${Math.round(stacks * skill.scalePerBurnStack * 100)}% BURN DMG`, color: '#fb923c' });
+              }
+            }
+            if (skill.bonusVsFrozen && (tgt.freezeTurns || 0) > 0) {
+              effMult *= skill.bonusVsFrozen;
+            }
+            if (skill.applyVuln && grade !== 'miss') {
+              tgt.vulnUntil = Math.max(tgt.vulnUntil || 0, Date.now() + 8000);
+            }
 
-          this.applyHitToEnemy(player, {
-            element: skill.element,
-            mult: effMult * hitScale * timingMult,
-            skillName: chainStep > 1 ? `Chain ×${chainStep}` : skill.name,
-            grade,
-            canInterrupt: (skill.type === 'interrupt' || skill.type === 'party_shield') && (!isDouble || isGood),
-            inflict: isFirstHit ? skill.inflict : null,
-            burnStacksAdd: isFirstHit ? (skill.burnStacks || 1) : 0,
-          });
+            this.applyHitToEnemy(player, {
+              targetEnemy: tgt,
+              element: skill.element,
+              mult: effMult * hitScale * timingMult,
+              skillName: chainStep > 1 ? `Chain ×${chainStep}` : skill.name,
+              grade,
+              canInterrupt: (skill.type === 'interrupt' || skill.type === 'party_shield') && (!isDouble || isGood),
+              inflict: isFirstHit ? skill.inflict : null,
+              burnStacksAdd: isFirstHit ? (skill.burnStacks || 1) : 0,
+            });
+            if (this.phase !== 'combat' || this.pendingTransition) break;
+          }
         }
       }
     }
 
     // Chain into another attack ONLY when the skill / weapon allows it!
-    const canChain = (isGood || isPerfect) && chainStep < (cmd.maxChains || 1) && this.enemy && this.enemy.hp > 0 && this.phase === 'combat';
+    const canChain = (isGood || isPerfect) && chainStep < (cmd.maxChains || 1) && this.enemy && this.enemy.hp > 0 && this.phase === 'combat' && !this.pendingTransition;
     if (canChain) {
       const nextStep = chainStep + 1;
       player.actionCmd = this.buildStopCommand({
@@ -1401,14 +1485,14 @@ class GameRoom {
       return;
     }
 
-    if (this.enemy && this.enemy.hp > 0 && this.phase === 'combat') {
+    if (this.enemy && this.enemy.hp > 0 && this.phase === 'combat' && !this.pendingTransition) {
       this.advanceTurn(false);
     }
     this.broadcast();
   }
 
-  applyHitToEnemy(player, { element, mult, skillName, grade, canInterrupt, inflict, burnStacksAdd = 1 }) {
-    const e = this.enemy;
+  applyHitToEnemy(player, { targetEnemy = null, element, mult, skillName, grade, canInterrupt, inflict, burnStacksAdd = 1 }) {
+    const e = targetEnemy || this.enemy;
     if (!e || e.hp <= 0) return;
 
     const now = Date.now();
@@ -2243,6 +2327,8 @@ class GameRoom {
         level: p.level || 1,
         xp: p.xp || 0,
         xpToNext: p.xpToNext || xpForNextLevel(p.level || 1),
+        skillPoints: p.skillPoints || 0,
+        unlockedNodes: p.unlockedNodes || [],
         traits: p.traits || [],
         skills: this.getPlayerSkills(p),
         atkBuffTurns: p.atkBuffTurns || 0,

@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { GameRoom, makeRoomCode } = require('./src/gameRoom');
-const { CLASSES, ELEMENTS, RARITIES, REACTIONS, WEAPON_PROFILES } = require('./src/data');
+const { CLASSES, ELEMENTS, RARITIES, REACTIONS, WEAPON_PROFILES, SKILL_TREE } = require('./src/data');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -57,13 +57,13 @@ function attachClientMessageHandler(conn, msg) {
       return;
     }
     const target = rooms.get(code);
-    if (target.humanPlayers().length >= 4) {
-      conn.wsLike.send(JSON.stringify({ type: 'error', text: 'Room is full (4/4 players).' }));
+    if (target.humanPlayers().length >= 3) {
+      conn.wsLike.send(JSON.stringify({ type: 'error', text: 'Room is full (3/3 players).' }));
       return;
     }
     if (conn.room && conn.playerId) conn.room.removeHuman(conn.playerId);
     conn.room = target;
-    if (conn.room.players.size >= 4 && conn.room.botPlayers().length > 0) {
+    if (conn.room.players.size >= 3 && conn.room.botPlayers().length > 0) {
       conn.room.syncCompanions(conn.room.botPlayers().length - 1);
     }
     conn.playerId = conn.room.addHuman(conn.wsLike, msg.name, msg.classId);
@@ -155,7 +155,7 @@ const server = http.createServer(async (req, res) => {
 
   if (urlPath === '/api/meta') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ classes: CLASSES, elements: ELEMENTS, rarities: RARITIES, reactions: REACTIONS, weaponProfiles: WEAPON_PROFILES }));
+    res.end(JSON.stringify({ classes: CLASSES, elements: ELEMENTS, rarities: RARITIES, reactions: REACTIONS, weaponProfiles: WEAPON_PROFILES, skillTree: SKILL_TREE }));
     return;
   }
 

@@ -74,6 +74,7 @@ ${moduleEntries}
   global.EmberpathLocal = {
     meta: {
       classes: data.CLASSES,
+      skillTree: data.SKILL_TREE,
       elements: data.ELEMENTS,
       rarities: data.RARITIES,
       reactions: data.REACTIONS,

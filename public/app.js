@@ -13,7 +13,7 @@
   let myId = null;
   let roomCode = null;
   let state = null;
-  let selectedClass = 'bladecaster';
+  let selectedClass = 'adventurer';
   let selectedCompanions = 2;
   let serverOffsetMs = 0;
   let renderer = null;
@@ -23,6 +23,8 @@
   let lastTreasureSig = '';
   let lastEventSig = '';
   let lastGearSig = '';
+  let lastTreeSig = '';
+  let pendingHealSkillId = null;
   let unseenLoot = false;
   let autoStartOnWelcome = false;
 
@@ -507,17 +509,20 @@
 
     // Contextual bottom dock switching: Attack Select | STOP! | BLOCK & DODGE | Waiting
     const dockAttack = $('dock-attack-select');
+    const dockHeal = $('dock-heal-target');
     const dockStop = $('dock-stop-panel');
     const dockDefend = $('dock-defend-panel');
     const dockWait = $('dock-wait-panel');
     const blockBtn = $('btn-block');
 
     dockAttack.classList.add('hidden');
+    if (dockHeal) dockHeal.classList.add('hidden');
     dockStop.classList.add('hidden');
     dockDefend.classList.add('hidden');
     dockWait.classList.add('hidden');
 
     if (e.attack) {
+      pendingHealSkillId = null;
       // Defense timing bar now renders inside the unified #timing-widget spot (same place as attack bar!)
       castWrap.classList.add('hidden');
 
@@ -537,6 +542,7 @@
           : 'Enemy attacking ally...';
       }
     } else if (me.actionCmd) {
+      pendingHealSkillId = null;
       castWrap.classList.add('hidden');
       dockStop.classList.remove('hidden');
       const step = me.actionCmd.chainStep || 1;
@@ -551,10 +557,43 @@
           ? 'Chain bonus active · Hit the bright sliver!'
           : 'Hit the bright sliver for PERFECT bonus!';
       }
+    } else if (isMyTurn && pendingHealSkillId && dockHeal) {
+      castWrap.classList.add('hidden');
+      dockHeal.classList.remove('hidden');
+      const livingAllies = state.players.filter((p) => p.alive);
+      dockHeal.innerHTML = livingAllies.map((ally) => {
+        const hpPct = Math.round((ally.hp / Math.max(1, ally.maxHp)) * 100);
+        const low = hpPct < 55;
+        return `
+          <button type="button" class="heal-target-btn ${low ? 'low' : ''}" data-heal-ally="${ally.id}">
+            <strong>${ally.id === myId ? `${ally.name} (You)` : ally.name}</strong>
+            <span>${ally.hp}/${ally.maxHp} HP (${hpPct}%)</span>
+          </button>
+        `;
+      }).join('') + `<button type="button" class="heal-target-btn cancel" id="btn-cancel-heal"><strong>✕</strong><span>Cancel</span></button>`;
+
+      dockHeal.querySelectorAll('button[data-heal-ally]').forEach((b) => {
+        b.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const skillId = pendingHealSkillId;
+          pendingHealSkillId = null;
+          window.AudioFX.unlock();
+          send({ type: 'cast_skill', skillId, targetAllyId: b.dataset.healAlly });
+        });
+      });
+      const cancelBtn = $('btn-cancel-heal');
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          pendingHealSkillId = null;
+          renderCombatHUD();
+        });
+      }
     } else if (isMyTurn) {
       castWrap.classList.add('hidden');
       dockAttack.classList.remove('hidden');
     } else {
+      pendingHealSkillId = null;
       castWrap.classList.add('hidden');
       dockWait.classList.remove('hidden');
       const actor = state.players.find((p) => p.id === state.turnActorId);
@@ -586,7 +625,7 @@
       `;
     }).join('');
 
-    // Skill buttons (turn-based cooldowns, custom drafted skills, AP costs, & status/buff badges!)
+    // Skill buttons (turn-based cooldowns, custom drafted skills, AP costs, AoE, & status/buff badges!)
     const mySkills = Array.isArray(me.skills) && me.skills.length > 0
       ? me.skills
       : (meta.classes[me.classId]?.skills || []);
@@ -600,6 +639,7 @@
         const cost = isAllAp ? 1 : (s.ap ?? s.mana ?? 0);
         const noAp = me.mana < cost;
         const isWeak = !locked && (s.mult || 0) > 0 && e.weakElement === s.element;
+        const aoeTag = !locked && s.isAoe ? ' · ALL' : '';
         const doubleTag = !locked && s.timingPattern === 'double_block' ? ' · 2▮' : '';
         const statusTag = s.inflict === 'burn'
           ? ' · BRN'
@@ -607,12 +647,12 @@
               ? ' · FRZ'
               : (s.inflict === 'paralyze'
                   ? ' · PAR'
-                  : (s.type === 'party_heal'
+                  : ((s.type === 'party_heal' || s.type === 'single_heal')
                       ? ' · HEAL'
                       : ((s.type === 'party_buff' || s.type === 'party_shield_buff') ? ' · BUFF' : ''))));
         const disabled = locked || !me.alive || !isMyTurn || turnsLeft > 0 || noAp;
         const costText = isAllAp ? 'ALL AP' : `${cost} AP`;
-        const metaText = locked ? `LV ${reqLvl}` : `${costText}${statusTag}${doubleTag}`;
+        const metaText = locked ? `LV ${reqLvl}` : `${costText}${aoeTag}${statusTag}${doubleTag}`;
         return `
           <button type="button" class="skill-btn ${isWeak ? 'weak-match' : ''} ${locked ? 'locked' : ''}" data-skill="${s.id}" ${disabled ? 'disabled' : ''} title="${locked ? `Unlocks at Level ${reqLvl}` : s.desc}">
             <span class="key-cap">${s.key || (idx + 1)}</span>
@@ -629,7 +669,14 @@
         btn.addEventListener('click', (ev) => {
           ev.stopPropagation();
           window.AudioFX.unlock();
-          send({ type: 'cast_skill', skillId: btn.dataset.skill });
+          const skillId = btn.dataset.skill;
+          const sk = mySkills.find((s) => s.id === skillId);
+          if (sk && sk.type === 'single_heal' && state.players.filter((p) => p.alive).length > 1) {
+            pendingHealSkillId = skillId;
+            renderCombatHUD();
+            return;
+          }
+          send({ type: 'cast_skill', skillId });
         });
       });
     }
@@ -1238,10 +1285,81 @@
       } else if (e.key === 'Escape') {
         $('gear-modal').classList.add('hidden');
         $('guide-modal').classList.add('hidden');
+        const tm = $('tree-modal');
+        if (tm) tm.classList.add('hidden');
       }
     });
 
     // Modals & Drawers
+    function renderTreeDrawer() {
+      const me = getMe();
+      const tree = meta.skillTree || (window.EmberpathLocal?.meta?.skillTree) || null;
+      const container = $('tree-branches');
+      const spPill = $('tree-sp-pill');
+      if (!me || !tree || !container) return;
+      const sp = me.skillPoints || 0;
+      const unlocked = new Set(me.unlockedNodes || []);
+      const equippedIds = new Set((me.skills || []).map((s) => s.id));
+      const sig = JSON.stringify({ sp, unlocked: [...unlocked], eq: [...equippedIds] });
+      if (sig === lastTreeSig) return;
+      lastTreeSig = sig;
+      if (spPill) spPill.textContent = `${sp} SP`;
+
+      const branchOrder = ['pyro', 'cryo', 'volt', 'terra', 'astral'];
+      container.innerHTML = branchOrder.map((elKey) => {
+        const nodes = tree[elKey] || [];
+        const em = elemMeta(elKey);
+        return `
+          <div class="tree-branch" style="--branch-color:${em.color}">
+            <div class="tree-branch-head" style="color:${em.color}">${em.icon} ${em.name}</div>
+            <div class="tree-nodes">
+              ${nodes.map((n) => {
+                const isUnlocked = unlocked.has(n.id);
+                const reqMet = !n.requires || unlocked.has(n.requires);
+                const isEquipped = n.kind === 'skill' && n.skill && equippedIds.has(n.skill.id);
+                const canBuy = !isUnlocked && reqMet && sp >= (n.cost || 1);
+                const cls = isUnlocked ? 'unlocked' : (canBuy ? 'available' : 'locked');
+                const badge = isUnlocked
+                  ? (isEquipped ? 'EQUIPPED' : (n.kind === 'skill' ? 'TAP TO EQUIP' : 'ACTIVE'))
+                  : (reqMet ? `${n.cost || 1} SP` : 'LOCKED');
+                return `
+                  <button type="button" class="tree-node ${cls}" data-tree-node="${n.id}" data-tree-slot="${n.replaceSlot ?? 0}" ${(!isUnlocked && !canBuy) ? 'disabled' : ''}>
+                    <span class="tree-node-badge">${badge}</span>
+                    <div class="tree-node-title">${n.icon || em.icon} <strong>${n.name}</strong></div>
+                    <div class="tree-node-desc">${n.desc}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('button[data-tree-node]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          send({
+            type: 'unlock_tree_node',
+            nodeId: btn.dataset.treeNode,
+            slotIndex: Number(btn.dataset.treeSlot),
+          });
+        });
+      });
+    }
+
+    function toggleTreeDrawer() {
+      const m = $('tree-modal');
+      if (!m) return;
+      m.classList.toggle('hidden');
+      if (!m.classList.contains('hidden')) {
+        lastTreeSig = '';
+        renderTreeDrawer();
+      }
+    }
+    const btnTree = $('btn-tree');
+    if (btnTree) btnTree.addEventListener('click', toggleTreeDrawer);
+    const btnCloseTree = $('btn-close-tree');
+    if (btnCloseTree) btnCloseTree.addEventListener('click', () => $('tree-modal')?.classList.add('hidden'));
+
     function toggleGearDrawer() {
       const m = $('gear-modal');
       m.classList.toggle('hidden');

@@ -31,6 +31,27 @@ const RARITIES = {
 };
 
 const CLASSES = {
+  adventurer: {
+    id: 'adventurer',
+    name: 'Adventurer',
+    role: 'Wanderer',
+    tagline: 'No fixed class — shape your build through the Elemental Skill Tree.',
+    color: '#fbbf24',
+    baseHp: 275,
+    baseAtk: 28,
+    baseDef: 15,
+    baseCrit: 14,
+    attackInterval: 1.65,
+    manaPerAuto: 1,
+    apPerStrike: 1,
+    starterWeaponStyle: 'runeblade',
+    starterArmorStyle: 'brigandine',
+    skills: [
+      { id: 'ember_brand', key: '1', name: 'Ember Brand', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.55, type: 'damage', inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Inflicts Burn (DoT for 3 enemy turns).' },
+      { id: 'frost_snare', key: '2', name: 'Frost Snare', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.65, type: 'damage', inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block!).' },
+      { id: 'mend_pulse', key: '3', name: 'Mend Pulse', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 3.1, icon: '✚', desc: '1 AP · Select an ally to heal!' },
+    ],
+  },
   bladecaster: {
     id: 'bladecaster',
     name: 'Bladecaster',
@@ -48,8 +69,8 @@ const CLASSES = {
     starterArmorStyle: 'brigandine',
     skills: [
       { id: 'ember_brand', key: '1', name: 'Ember Brand', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.6, type: 'damage', inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Inflicts Burn (DoT for 3 enemy turns).' },
-      { id: 'frost_snare', key: '2', name: 'Frost Snare', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.75, type: 'damage_shield', shieldMult: 0.9, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block!).' },
-      { id: 'volt_sever', key: '3', name: 'Volt Sever', element: 'volt', unlockLevel: 3, maxChains: 2, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'double_block', movingCenter: true, mult: 2.35, type: 'interrupt', inflict: 'paralyze', chainNext: 'pyro', icon: '⚡', desc: '3 AP · Moving 2-block · Paralyzes foe!' },
+      { id: 'frost_snare', key: '2', name: 'Frost Snare', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.75, type: 'damage_shield', shieldMult: 0.9, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block!).' },
+      { id: 'mend_pulse', key: '3', name: 'Mend Pulse', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 3.1, icon: '✚', desc: '1 AP · Select an ally to heal!' },
     ],
   },
   stormweaver: {
@@ -69,8 +90,8 @@ const CLASSES = {
     starterArmorStyle: 'vestments',
     skills: [
       { id: 'cinder_hex', key: '1', name: 'Cinder Hex', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.7, type: 'damage', inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Inflicts Burn (DoT for 3 enemy turns).' },
-      { id: 'glacial_veil', key: '2', name: 'Glacial Veil', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.6, type: 'damage_heal', healMult: 0.95, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block) + heal.' },
-      { id: 'storm_jolt', key: '3', name: 'Storm Jolt', element: 'volt', unlockLevel: 3, maxChains: 2, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'double_block', movingCenter: true, mult: 2.55, type: 'interrupt', inflict: 'paralyze', chainNext: 'pyro', icon: '⚡', desc: '3 AP · Moving 2-block · Paralyzes foe!' },
+      { id: 'glacial_veil', key: '2', name: 'Glacial Veil', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.6, type: 'damage_heal', healMult: 0.95, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block) + heal.' },
+      { id: 'mend_pulse', key: '3', name: 'Mend Pulse', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 3.1, icon: '✚', desc: '1 AP · Select an ally to heal!' },
     ],
   },
   ironwarden: {
@@ -90,8 +111,8 @@ const CLASSES = {
     starterArmorStyle: 'plate',
     skills: [
       { id: 'searing_crush', key: '1', name: 'Searing Crush', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.5, type: 'damage_shield', shieldMult: 0.9, inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Slam + shield · Inflicts Burn (3 turns).' },
-      { id: 'rime_bulwark', key: '2', name: 'Rime Bulwark', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.4, type: 'party_shield', shieldMult: 2.0, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier block) + party shield.' },
-      { id: 'thunder_bash', key: '3', name: 'Thunder Bash', element: 'volt', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'double_block', movingCenter: true, mult: 2.25, type: 'interrupt', inflict: 'paralyze', chainNext: 'pyro', icon: '⚡', desc: '3 AP · Moving 2-block · Paralyzes & breaks foe!' },
+      { id: 'rime_bulwark', key: '2', name: 'Rime Bulwark', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.4, type: 'party_shield', shieldMult: 2.0, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier block) + party shield.' },
+      { id: 'mend_pulse', key: '3', name: 'Mend Pulse', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 3.1, icon: '✚', desc: '1 AP · Select an ally to heal!' },
     ],
   },
 };
@@ -338,6 +359,45 @@ const LEVEL_UP_POOL = [
   },
 ];
 
+// 5-Element Skill Tree: spend Skill Points (SP) earned on level-up to unlock passives & skills
+const SKILL_TREE = {
+  pyro: [
+    { id: 'pyro_1', element: 'pyro', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'smoldering_oil', name: 'Smoldering Oil', icon: '🛢', desc: 'Burn stacks up to 5× (+1 extra stack on Pyro hits).' },
+    { id: 'pyro_2', element: 'pyro', tier: 2, cost: 1, requires: 'pyro_1', kind: 'skill', replaceSlot: 0, name: 'Firestorm', icon: '🔥', desc: '2 AP · AoE ALL foes · Inflicts Burn on everyone!',
+      skill: { id: 'firestorm', name: 'Firestorm', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, isAoe: true, timingPattern: 'single', mult: 1.35, type: 'damage', inflict: 'burn', burnStacks: 1, icon: '🔥', desc: '2 AP · AoE ALL foes · Inflicts Burn!' } },
+    { id: 'pyro_3', element: 'pyro', tier: 3, cost: 1, requires: 'pyro_2', kind: 'skill', replaceSlot: 0, name: 'Cinder Rupture', icon: '☄', desc: '2 AP · +55% dmg per Burn stack!',
+      skill: { id: 'cinder_rupture', name: 'Cinder Rupture', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'single', mult: 1.5, type: 'damage', scalePerBurnStack: 0.55, icon: '☄', desc: '2 AP · +55% dmg per Burn stack!' } },
+  ],
+  cryo: [
+    { id: 'cryo_1', element: 'cryo', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'glacial_precision', name: 'Glacial Precision', icon: '💎', desc: 'Frozen foes take +25% dmg & give +35ms timing.' },
+    { id: 'cryo_2', element: 'cryo', tier: 2, cost: 1, requires: 'cryo_1', kind: 'skill', replaceSlot: 1, name: 'Glacial Wave', icon: '❄', desc: '2 AP · AoE ALL foes · 2-block · Freezes everyone!',
+      skill: { id: 'glacial_wave', name: 'Glacial Wave', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, isAoe: true, timingPattern: 'double_block', mult: 1.25, type: 'damage', inflict: 'freeze', icon: '❄', desc: '2 AP · AoE ALL foes · Freezes everyone!' } },
+    { id: 'cryo_3', element: 'cryo', tier: 3, cost: 1, requires: 'cryo_2', kind: 'skill', replaceSlot: 1, name: 'Cryo Shatter', icon: '🧊', desc: '2 AP · 2-block · +60% vs Frozen + Armor Break!',
+      skill: { id: 'cryo_shatter', name: 'Cryo Shatter', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.95, type: 'damage', bonusVsFrozen: 1.6, applyVuln: true, inflict: 'freeze', icon: '🧊', desc: '2 AP · +60% vs Frozen + Armor Break!' } },
+  ],
+  volt: [
+    { id: 'volt_1', element: 'volt', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'static_overload', name: 'Static Overload', icon: '⚡', desc: 'Paralyzed foes take +35% dmg from all attacks.' },
+    { id: 'volt_2', element: 'volt', tier: 2, cost: 1, requires: 'volt_1', kind: 'skill', replaceSlot: 1, name: 'Storm Arc', icon: '🌩', desc: '2 AP · AoE ALL foes · 2-block · Paralyzes!',
+      skill: { id: 'storm_arc', name: 'Storm Arc', element: 'volt', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, isAoe: true, timingPattern: 'double_block', mult: 1.3, type: 'interrupt', inflict: 'paralyze', icon: '🌩', desc: '2 AP · AoE ALL foes · Paralyzes!' } },
+    { id: 'volt_3', element: 'volt', tier: 3, cost: 1, requires: 'volt_2', kind: 'skill', replaceSlot: 2, name: 'Tempest Fury', icon: '⛈', desc: '3 AP · AoE ALL foes · Moving 2-block · Huge shock!',
+      skill: { id: 'tempest_fury', name: 'Tempest Fury', element: 'volt', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 3, mana: 3, isAoe: true, timingPattern: 'double_block', movingCenter: true, mult: 2.0, type: 'interrupt', inflict: 'paralyze', icon: '⛈', desc: '3 AP · AoE ALL foes · Moving 2-block!' } },
+  ],
+  terra: [
+    { id: 'terra_1', element: 'terra', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'iron_resolve', name: 'Iron Resolve', icon: '🛡', desc: '+45 Max HP & Guard grants +30% more Shield.' },
+    { id: 'terra_2', element: 'terra', tier: 2, cost: 1, requires: 'terra_1', kind: 'skill', replaceSlot: 2, name: 'Mending Dew', icon: '✚', desc: '1 AP · Target an ally to heal big HP!',
+      skill: { id: 'mending_dew', name: 'Mending Dew', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 4.1, icon: '✚', desc: '1 AP · Select an ally for big heal!' } },
+    { id: 'terra_3', element: 'terra', tier: 3, cost: 1, requires: 'terra_2', kind: 'skill', replaceSlot: 2, name: 'Aegis Sanctuary', icon: '◆', desc: '2 AP · 2-block · Party Shield + -25% dmg (2T)!',
+      skill: { id: 'aegis_sanctuary', name: 'Aegis Sanctuary', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 0, type: 'party_shield_buff', shieldMult: 2.8, buffTurns: 2, icon: '◆', desc: '2 AP · Party Shield + DEF buff (2T)!' } },
+  ],
+  astral: [
+    { id: 'astral_1', element: 'astral', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'momentum_flow', name: 'Momentum Flow', icon: '✦', desc: 'Perfect strikes have a 40% chance to refund +1 AP.' },
+    { id: 'astral_2', element: 'astral', tier: 2, cost: 1, requires: 'astral_1', kind: 'skill', replaceSlot: 1, name: 'War Hymn', icon: '📣', desc: '1 AP · Buff: Party +30% ATK & +15% Crit (3T)!',
+      skill: { id: 'war_hymn', name: 'War Hymn', element: 'astral', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'party_buff', buffKind: 'atk', buffTurns: 3, icon: '📣', desc: '1 AP · Party +30% ATK & Crit (3T)!' } },
+    { id: 'astral_3', element: 'astral', tier: 3, cost: 1, requires: 'astral_2', kind: 'skill', replaceSlot: 2, name: 'All-In Overdrive', icon: '🌠', desc: 'ALL AP · Moving 2-block · +65% dmg per AP spent!',
+      skill: { id: 'all_in_overdrive', name: 'All-In Overdrive', element: 'astral', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 1, mana: 1, spendAllAp: true, timingPattern: 'double_block', movingCenter: true, mult: 1.0, type: 'interrupt', icon: '🌠', desc: 'Spends ALL AP · +65% dmg per AP spent!' } },
+  ],
+};
+
 function getBiomeForRow(row) {
   for (const b of BIOMES) {
     if (b.rows.includes(row)) return b;
@@ -353,6 +413,7 @@ module.exports = {
   CLASSES,
   WEAPON_PROFILES,
   LEVEL_UP_POOL,
+  SKILL_TREE,
   xpForNextLevel,
   COMPANION_PRESETS,
   BIOMES,

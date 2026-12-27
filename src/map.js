@@ -26,18 +26,17 @@ function generateSpireMap() {
       } else if (r === rowCounts.length - 1) {
         type = 'boss';
       } else if (r === rowCounts.length - 2) {
-        // Pre-boss row: guaranteed campfire + elite/treasure mix
-        type = i === 1 ? 'campfire' : (i === 0 ? 'elite' : 'campfire');
+        // Pre-boss row: treasure, elite, and event mix (no campfire nodes)
+        type = i === 0 ? 'elite' : (i === 1 ? 'treasure' : 'event');
       } else if (r === 3) {
         // Mid-spire guaranteed treasure/elite branch
         const pool = ['treasure', 'elite', 'event', 'monster'];
         type = pool[i % pool.length];
       } else {
         const roll = Math.random();
-        if (roll < 0.44) type = 'monster';
-        else if (roll < 0.62) type = 'event';
-        else if (roll < 0.77) type = 'campfire';
-        else if (roll < 0.90) type = 'elite';
+        if (roll < 0.50) type = 'monster';
+        else if (roll < 0.72) type = 'event';
+        else if (roll < 0.87) type = 'elite';
         else type = 'treasure';
       }
 

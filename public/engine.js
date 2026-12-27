@@ -60,6 +60,27 @@ const RARITIES = {
 };
 
 const CLASSES = {
+  adventurer: {
+    id: 'adventurer',
+    name: 'Adventurer',
+    role: 'Wanderer',
+    tagline: 'No fixed class — shape your build through the Elemental Skill Tree.',
+    color: '#fbbf24',
+    baseHp: 275,
+    baseAtk: 28,
+    baseDef: 15,
+    baseCrit: 14,
+    attackInterval: 1.65,
+    manaPerAuto: 1,
+    apPerStrike: 1,
+    starterWeaponStyle: 'runeblade',
+    starterArmorStyle: 'brigandine',
+    skills: [
+      { id: 'ember_brand', key: '1', name: 'Ember Brand', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.55, type: 'damage', inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Inflicts Burn (DoT for 3 enemy turns).' },
+      { id: 'frost_snare', key: '2', name: 'Frost Snare', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.65, type: 'damage', inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block!).' },
+      { id: 'mend_pulse', key: '3', name: 'Mend Pulse', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 3.1, icon: '✚', desc: '1 AP · Select an ally to heal!' },
+    ],
+  },
   bladecaster: {
     id: 'bladecaster',
     name: 'Bladecaster',
@@ -77,8 +98,8 @@ const CLASSES = {
     starterArmorStyle: 'brigandine',
     skills: [
       { id: 'ember_brand', key: '1', name: 'Ember Brand', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.6, type: 'damage', inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Inflicts Burn (DoT for 3 enemy turns).' },
-      { id: 'frost_snare', key: '2', name: 'Frost Snare', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.75, type: 'damage_shield', shieldMult: 0.9, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block!).' },
-      { id: 'volt_sever', key: '3', name: 'Volt Sever', element: 'volt', unlockLevel: 3, maxChains: 2, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'double_block', movingCenter: true, mult: 2.35, type: 'interrupt', inflict: 'paralyze', chainNext: 'pyro', icon: '⚡', desc: '3 AP · Moving 2-block · Paralyzes foe!' },
+      { id: 'frost_snare', key: '2', name: 'Frost Snare', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.75, type: 'damage_shield', shieldMult: 0.9, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block!).' },
+      { id: 'mend_pulse', key: '3', name: 'Mend Pulse', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 3.1, icon: '✚', desc: '1 AP · Select an ally to heal!' },
     ],
   },
   stormweaver: {
@@ -98,8 +119,8 @@ const CLASSES = {
     starterArmorStyle: 'vestments',
     skills: [
       { id: 'cinder_hex', key: '1', name: 'Cinder Hex', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.7, type: 'damage', inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Inflicts Burn (DoT for 3 enemy turns).' },
-      { id: 'glacial_veil', key: '2', name: 'Glacial Veil', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.6, type: 'damage_heal', healMult: 0.95, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block) + heal.' },
-      { id: 'storm_jolt', key: '3', name: 'Storm Jolt', element: 'volt', unlockLevel: 3, maxChains: 2, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'double_block', movingCenter: true, mult: 2.55, type: 'interrupt', inflict: 'paralyze', chainNext: 'pyro', icon: '⚡', desc: '3 AP · Moving 2-block · Paralyzes foe!' },
+      { id: 'glacial_veil', key: '2', name: 'Glacial Veil', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.6, type: 'damage_heal', healMult: 0.95, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier to block) + heal.' },
+      { id: 'mend_pulse', key: '3', name: 'Mend Pulse', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 3.1, icon: '✚', desc: '1 AP · Select an ally to heal!' },
     ],
   },
   ironwarden: {
@@ -119,8 +140,8 @@ const CLASSES = {
     starterArmorStyle: 'plate',
     skills: [
       { id: 'searing_crush', key: '1', name: 'Searing Crush', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 1.5, type: 'damage_shield', shieldMult: 0.9, inflict: 'burn', chainNext: 'cryo', icon: '🔥', desc: '1 AP · Slam + shield · Inflicts Burn (3 turns).' },
-      { id: 'rime_bulwark', key: '2', name: 'Rime Bulwark', element: 'cryo', unlockLevel: 2, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.4, type: 'party_shield', shieldMult: 2.0, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier block) + party shield.' },
-      { id: 'thunder_bash', key: '3', name: 'Thunder Bash', element: 'volt', unlockLevel: 3, maxChains: 1, cd: 3, cdTurns: 3, ap: 3, mana: 3, timingPattern: 'double_block', movingCenter: true, mult: 2.25, type: 'interrupt', inflict: 'paralyze', chainNext: 'pyro', icon: '⚡', desc: '3 AP · Moving 2-block · Paralyzes & breaks foe!' },
+      { id: 'rime_bulwark', key: '2', name: 'Rime Bulwark', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.4, type: 'party_shield', shieldMult: 2.0, inflict: 'freeze', chainNext: 'volt', icon: '❄', desc: '2 AP · 2-block · Freezes foe (easier block) + party shield.' },
+      { id: 'mend_pulse', key: '3', name: 'Mend Pulse', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 3.1, icon: '✚', desc: '1 AP · Select an ally to heal!' },
     ],
   },
 };
@@ -367,6 +388,45 @@ const LEVEL_UP_POOL = [
   },
 ];
 
+// 5-Element Skill Tree: spend Skill Points (SP) earned on level-up to unlock passives & skills
+const SKILL_TREE = {
+  pyro: [
+    { id: 'pyro_1', element: 'pyro', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'smoldering_oil', name: 'Smoldering Oil', icon: '🛢', desc: 'Burn stacks up to 5× (+1 extra stack on Pyro hits).' },
+    { id: 'pyro_2', element: 'pyro', tier: 2, cost: 1, requires: 'pyro_1', kind: 'skill', replaceSlot: 0, name: 'Firestorm', icon: '🔥', desc: '2 AP · AoE ALL foes · Inflicts Burn on everyone!',
+      skill: { id: 'firestorm', name: 'Firestorm', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, isAoe: true, timingPattern: 'single', mult: 1.35, type: 'damage', inflict: 'burn', burnStacks: 1, icon: '🔥', desc: '2 AP · AoE ALL foes · Inflicts Burn!' } },
+    { id: 'pyro_3', element: 'pyro', tier: 3, cost: 1, requires: 'pyro_2', kind: 'skill', replaceSlot: 0, name: 'Cinder Rupture', icon: '☄', desc: '2 AP · +55% dmg per Burn stack!',
+      skill: { id: 'cinder_rupture', name: 'Cinder Rupture', element: 'pyro', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'single', mult: 1.5, type: 'damage', scalePerBurnStack: 0.55, icon: '☄', desc: '2 AP · +55% dmg per Burn stack!' } },
+  ],
+  cryo: [
+    { id: 'cryo_1', element: 'cryo', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'glacial_precision', name: 'Glacial Precision', icon: '💎', desc: 'Frozen foes take +25% dmg & give +35ms timing.' },
+    { id: 'cryo_2', element: 'cryo', tier: 2, cost: 1, requires: 'cryo_1', kind: 'skill', replaceSlot: 1, name: 'Glacial Wave', icon: '❄', desc: '2 AP · AoE ALL foes · 2-block · Freezes everyone!',
+      skill: { id: 'glacial_wave', name: 'Glacial Wave', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, isAoe: true, timingPattern: 'double_block', mult: 1.25, type: 'damage', inflict: 'freeze', icon: '❄', desc: '2 AP · AoE ALL foes · Freezes everyone!' } },
+    { id: 'cryo_3', element: 'cryo', tier: 3, cost: 1, requires: 'cryo_2', kind: 'skill', replaceSlot: 1, name: 'Cryo Shatter', icon: '🧊', desc: '2 AP · 2-block · +60% vs Frozen + Armor Break!',
+      skill: { id: 'cryo_shatter', name: 'Cryo Shatter', element: 'cryo', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 2, mana: 2, timingPattern: 'double_block', mult: 1.95, type: 'damage', bonusVsFrozen: 1.6, applyVuln: true, inflict: 'freeze', icon: '🧊', desc: '2 AP · +60% vs Frozen + Armor Break!' } },
+  ],
+  volt: [
+    { id: 'volt_1', element: 'volt', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'static_overload', name: 'Static Overload', icon: '⚡', desc: 'Paralyzed foes take +35% dmg from all attacks.' },
+    { id: 'volt_2', element: 'volt', tier: 2, cost: 1, requires: 'volt_1', kind: 'skill', replaceSlot: 1, name: 'Storm Arc', icon: '🌩', desc: '2 AP · AoE ALL foes · 2-block · Paralyzes!',
+      skill: { id: 'storm_arc', name: 'Storm Arc', element: 'volt', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, isAoe: true, timingPattern: 'double_block', mult: 1.3, type: 'interrupt', inflict: 'paralyze', icon: '🌩', desc: '2 AP · AoE ALL foes · Paralyzes!' } },
+    { id: 'volt_3', element: 'volt', tier: 3, cost: 1, requires: 'volt_2', kind: 'skill', replaceSlot: 2, name: 'Tempest Fury', icon: '⛈', desc: '3 AP · AoE ALL foes · Moving 2-block · Huge shock!',
+      skill: { id: 'tempest_fury', name: 'Tempest Fury', element: 'volt', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 3, mana: 3, isAoe: true, timingPattern: 'double_block', movingCenter: true, mult: 2.0, type: 'interrupt', inflict: 'paralyze', icon: '⛈', desc: '3 AP · AoE ALL foes · Moving 2-block!' } },
+  ],
+  terra: [
+    { id: 'terra_1', element: 'terra', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'iron_resolve', name: 'Iron Resolve', icon: '🛡', desc: '+45 Max HP & Guard grants +30% more Shield.' },
+    { id: 'terra_2', element: 'terra', tier: 2, cost: 1, requires: 'terra_1', kind: 'skill', replaceSlot: 2, name: 'Mending Dew', icon: '✚', desc: '1 AP · Target an ally to heal big HP!',
+      skill: { id: 'mending_dew', name: 'Mending Dew', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 2, cdTurns: 2, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'single_heal', healMult: 4.1, icon: '✚', desc: '1 AP · Select an ally for big heal!' } },
+    { id: 'terra_3', element: 'terra', tier: 3, cost: 1, requires: 'terra_2', kind: 'skill', replaceSlot: 2, name: 'Aegis Sanctuary', icon: '◆', desc: '2 AP · 2-block · Party Shield + -25% dmg (2T)!',
+      skill: { id: 'aegis_sanctuary', name: 'Aegis Sanctuary', element: 'terra', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 2, mana: 2, timingPattern: 'double_block', mult: 0, type: 'party_shield_buff', shieldMult: 2.8, buffTurns: 2, icon: '◆', desc: '2 AP · Party Shield + DEF buff (2T)!' } },
+  ],
+  astral: [
+    { id: 'astral_1', element: 'astral', tier: 1, cost: 1, requires: null, kind: 'trait', traitId: 'momentum_flow', name: 'Momentum Flow', icon: '✦', desc: 'Perfect strikes have a 40% chance to refund +1 AP.' },
+    { id: 'astral_2', element: 'astral', tier: 2, cost: 1, requires: 'astral_1', kind: 'skill', replaceSlot: 1, name: 'War Hymn', icon: '📣', desc: '1 AP · Buff: Party +30% ATK & +15% Crit (3T)!',
+      skill: { id: 'war_hymn', name: 'War Hymn', element: 'astral', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 1, mana: 1, timingPattern: 'single', mult: 0, type: 'party_buff', buffKind: 'atk', buffTurns: 3, icon: '📣', desc: '1 AP · Party +30% ATK & Crit (3T)!' } },
+    { id: 'astral_3', element: 'astral', tier: 3, cost: 1, requires: 'astral_2', kind: 'skill', replaceSlot: 2, name: 'All-In Overdrive', icon: '🌠', desc: 'ALL AP · Moving 2-block · +65% dmg per AP spent!',
+      skill: { id: 'all_in_overdrive', name: 'All-In Overdrive', element: 'astral', unlockLevel: 1, maxChains: 1, cd: 3, cdTurns: 3, ap: 1, mana: 1, spendAllAp: true, timingPattern: 'double_block', movingCenter: true, mult: 1.0, type: 'interrupt', icon: '🌠', desc: 'Spends ALL AP · +65% dmg per AP spent!' } },
+  ],
+};
+
 function getBiomeForRow(row) {
   for (const b of BIOMES) {
     if (b.rows.includes(row)) return b;
@@ -382,6 +442,7 @@ module.exports = {
   CLASSES,
   WEAPON_PROFILES,
   LEVEL_UP_POOL,
+  SKILL_TREE,
   xpForNextLevel,
   COMPANION_PRESETS,
   BIOMES,
@@ -666,18 +727,17 @@ function generateSpireMap() {
       } else if (r === rowCounts.length - 1) {
         type = 'boss';
       } else if (r === rowCounts.length - 2) {
-        // Pre-boss row: guaranteed campfire + elite/treasure mix
-        type = i === 1 ? 'campfire' : (i === 0 ? 'elite' : 'campfire');
+        // Pre-boss row: treasure, elite, and event mix (no campfire nodes)
+        type = i === 0 ? 'elite' : (i === 1 ? 'treasure' : 'event');
       } else if (r === 3) {
         // Mid-spire guaranteed treasure/elite branch
         const pool = ['treasure', 'elite', 'event', 'monster'];
         type = pool[i % pool.length];
       } else {
         const roll = Math.random();
-        if (roll < 0.44) type = 'monster';
-        else if (roll < 0.62) type = 'event';
-        else if (roll < 0.77) type = 'campfire';
-        else if (roll < 0.90) type = 'elite';
+        if (roll < 0.50) type = 'monster';
+        else if (roll < 0.72) type = 'event';
+        else if (roll < 0.87) type = 'elite';
         else type = 'treasure';
       }
 
@@ -762,6 +822,7 @@ const {
   CLASSES,
   WEAPON_PROFILES,
   LEVEL_UP_POOL,
+  SKILL_TREE,
   xpForNextLevel,
   COMPANION_PRESETS,
   MONSTERS,
@@ -847,7 +908,7 @@ class GameRoom {
     if (player && Array.isArray(player.customSkills) && player.customSkills.length > 0) {
       return player.customSkills.slice(0, 3);
     }
-    const cls = CLASSES[player?.classId] || CLASSES.bladecaster;
+    const cls = CLASSES[player?.classId] || CLASSES.adventurer;
     return cls.skills.slice(0, 3);
   }
 
@@ -861,7 +922,7 @@ class GameRoom {
   }
 
   computeStats(player) {
-    const cls = CLASSES[player.classId] || CLASSES.bladecaster;
+    const cls = CLASSES[player.classId] || CLASSES.adventurer;
     const w = player.equipped.weapon;
     const a = player.equipped.armor;
     const affixes = [...(w?.affixes || []), ...(a?.affixes || [])];
@@ -898,7 +959,7 @@ class GameRoom {
   }
 
   createPlayerObj({ id, name, classId, isBot = false }) {
-    const validClass = CLASSES[classId] ? classId : 'bladecaster';
+    const validClass = CLASSES[classId] ? classId : 'adventurer';
     const cls = CLASSES[validClass];
     const loadout = generateStarterLoadout(cls);
     const p = {
@@ -910,6 +971,8 @@ class GameRoom {
       level: 1,
       xp: 0,
       xpToNext: xpForNextLevel(1),
+      skillPoints: isBot ? 0 : 1,
+      unlockedNodes: [],
       traits: [],
       customSkills: cls.skills.slice(0, 3).map((s) => ({ ...s })),
       hp: 0,
@@ -985,9 +1048,9 @@ class GameRoom {
   }
 
   syncCompanions(targetCount) {
-    const desired = clamp(targetCount, 0, 3);
-    // Cap total party at 4
-    const maxBots = Math.max(0, 4 - this.humanPlayers().length);
+    const desired = clamp(targetCount, 0, 2);
+    // Cap total party at 3
+    const maxBots = Math.max(0, 3 - this.humanPlayers().length);
     const actualDesired = Math.min(desired, maxBots);
     const currentBots = this.botPlayers();
 
@@ -1067,7 +1130,7 @@ class GameRoom {
         break;
       }
       case 'cast_skill': {
-        this.handleCastSkill(p, msg.skillId);
+        this.handleCastSkill(p, msg.skillId, msg.targetAllyId);
         break;
       }
       case 'basic_attack': {
@@ -1126,6 +1189,10 @@ class GameRoom {
         this.handlePickLevelUp(p, msg.choiceId, msg.slotIndex);
         break;
       }
+      case 'unlock_tree_node': {
+        this.handleUnlockTreeNode(p, msg.nodeId, msg.slotIndex);
+        break;
+      }
       case 'return_map': {
         if (['loot', 'campfire', 'event', 'treasure'].includes(this.phase)) {
           if (this.phase === 'loot') {
@@ -1144,6 +1211,59 @@ class GameRoom {
       default:
         break;
     }
+  }
+
+  handleUnlockTreeNode(player, nodeId, slotIndex) {
+    if (!nodeId || !SKILL_TREE) return;
+    let found = null;
+    for (const branch of Object.values(SKILL_TREE)) {
+      const n = branch.find((x) => x.id === nodeId);
+      if (n) { found = n; break; }
+    }
+    if (!found) return;
+    if (!player.unlockedNodes) player.unlockedNodes = [];
+    if (player.unlockedNodes.includes(found.id)) {
+      // Allow re-equipping an already-unlocked skill node into a slot!
+      if (found.kind === 'skill' && found.skill) {
+        if (!Array.isArray(player.customSkills) || player.customSkills.length === 0) {
+          player.customSkills = this.getPlayerSkills(player).map((s) => ({ ...s }));
+        }
+        const targetSlot = clamp(typeof slotIndex === 'number' ? slotIndex : (found.replaceSlot ?? 0), 0, 2);
+        player.customSkills[targetSlot] = { ...found.skill, key: String(targetSlot + 1) };
+        this.sendTo(player.id, { type: 'toast', text: `Equipped ${found.name} in slot ${targetSlot + 1}!` });
+        this.emitEvent({ kind: 'sound', sound: 'equip', playerId: player.id });
+        this.broadcast();
+      }
+      return;
+    }
+    if (found.requires && !player.unlockedNodes.includes(found.requires)) {
+      this.sendTo(player.id, { type: 'toast', text: 'Unlock the previous tier first!' });
+      return;
+    }
+    const cost = found.cost || 1;
+    if ((player.skillPoints || 0) < cost) {
+      this.sendTo(player.id, { type: 'toast', text: `Need ${cost} Skill Point!` });
+      return;
+    }
+    player.skillPoints -= cost;
+    player.unlockedNodes.push(found.id);
+
+    if (found.kind === 'trait' && found.traitId) {
+      if (!player.traits) player.traits = [];
+      if (!player.traits.includes(found.traitId)) player.traits.push(found.traitId);
+      this.refreshPlayerStats(player, true);
+      if (found.traitId === 'iron_resolve') player.hp = Math.min(player.maxHp, player.hp + 45);
+      this.sendTo(player.id, { type: 'toast', text: `Unlocked trait: ${found.name}!` });
+    } else if (found.kind === 'skill' && found.skill) {
+      if (!Array.isArray(player.customSkills) || player.customSkills.length === 0) {
+        player.customSkills = this.getPlayerSkills(player).map((s) => ({ ...s }));
+      }
+      const targetSlot = clamp(typeof slotIndex === 'number' ? slotIndex : (found.replaceSlot ?? 0), 0, 2);
+      player.customSkills[targetSlot] = { ...found.skill, key: String(targetSlot + 1) };
+      this.sendTo(player.id, { type: 'toast', text: `Unlocked ${found.name} (Slot ${targetSlot + 1})!` });
+    }
+    this.emitEvent({ kind: 'sound', sound: 'loot_fanfare', playerId: player.id });
+    this.broadcast();
   }
 
   generateLevelUpChoices(player) {
@@ -1852,7 +1972,7 @@ class GameRoom {
     this.broadcast();
   }
 
-  handleCastSkill(player, skillId) {
+  handleCastSkill(player, skillId, targetAllyId = null) {
     if (this.phase !== 'combat' || !this.enemy || !player.alive) return;
     if (player.actionCmd) return;
     if (this.turnPhase !== 'player' || this.turnActorId !== player.id) return;
@@ -1891,6 +2011,7 @@ class GameRoom {
       movingCenter: Boolean(skill.movingCenter),
     });
     player.actionCmd.apSpent = cost;
+    if (targetAllyId) player.actionCmd.targetAllyId = targetAllyId;
     player.anim = { kind: 'windup', ts: now, element: skill.element };
     this.emitEvent({ kind: 'sound', sound: 'windup', playerId: player.id });
     this.broadcast();
@@ -2056,6 +2177,23 @@ class GameRoom {
           this.emitEvent({ kind: 'callout', text: 'AEGIS HYMN!', sub: `+${shAmt} SHD · -25% DMG`, color: '#7dd3fc' });
           this.emitEvent({ kind: 'combat_text', target: 'party', text: `+${shAmt} SHD`, sub: `DEF +${turns}T`, color: '#7dd3fc' });
           this.emitEvent({ kind: 'sound', sound: 'shield' });
+        } else if (isFirstHit && skill.type === 'single_heal') {
+          const healAmt = Math.round((player.stats.atk * (skill.healMult || 3.1) + 32) * timingMult);
+          const living = Array.from(this.players.values()).filter((a) => a.alive);
+          const chosenAlly = (cmd.targetAllyId && living.find((a) => a.id === cmd.targetAllyId))
+            || living.sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0]
+            || player;
+          if (chosenAlly && chosenAlly.alive) {
+            chosenAlly.hp = clamp(chosenAlly.hp + healAmt, 0, chosenAlly.maxHp);
+            this.emitEvent({
+              kind: 'combat_text',
+              target: chosenAlly.id,
+              text: `+${healAmt} HP`,
+              sub: isPerfect ? 'PERFECT MEND!' : (isGood ? 'HEALED!' : 'MENDED'),
+              color: '#4ade80',
+            });
+            this.emitEvent({ kind: 'sound', sound: 'heal' });
+          }
         } else if (isFirstHit && skill.type === 'party_heal') {
           const healAmt = Math.round((player.stats.atk * skill.healMult + 28) * timingMult);
           for (const ally of this.players.values()) {
@@ -2099,39 +2237,45 @@ class GameRoom {
 
         // Only strike enemy if the skill has offensive multiplier > 0
         if ((skill.mult || 0) > 0) {
-          let effMult = skill.mult;
-          if (skill.spendAllAp && (cmd.apSpent || 0) > 0) {
-            effMult = 1.0 + 0.65 * cmd.apSpent;
-          }
-          if (skill.scalePerBurnStack && this.enemy) {
-            const stacks = this.enemy.burnStacks || 0;
-            if (stacks > 0) {
-              effMult *= (1 + stacks * skill.scalePerBurnStack);
-              this.emitEvent({ kind: 'callout', text: `RUPTURE ×${stacks}!`, sub: `+${Math.round(stacks * skill.scalePerBurnStack * 100)}% BURN DMG`, color: '#fb923c' });
+          const targets = skill.isAoe ? [...this.livingEnemies()] : [this.enemy].filter(Boolean);
+          for (const tgt of targets) {
+            if (!tgt || tgt.hp <= 0) continue;
+            let effMult = skill.mult;
+            if (skill.spendAllAp && (cmd.apSpent || 0) > 0) {
+              effMult = 1.0 + 0.65 * cmd.apSpent;
             }
-          }
-          if (skill.bonusVsFrozen && this.enemy && (this.enemy.freezeTurns || 0) > 0) {
-            effMult *= skill.bonusVsFrozen;
-          }
-          if (skill.applyVuln && grade !== 'miss' && this.enemy) {
-            this.enemy.vulnUntil = Math.max(this.enemy.vulnUntil || 0, Date.now() + 8000);
-          }
+            if (skill.scalePerBurnStack) {
+              const stacks = tgt.burnStacks || 0;
+              if (stacks > 0) {
+                effMult *= (1 + stacks * skill.scalePerBurnStack);
+                this.emitEvent({ kind: 'callout', text: `RUPTURE ×${stacks}!`, sub: `+${Math.round(stacks * skill.scalePerBurnStack * 100)}% BURN DMG`, color: '#fb923c' });
+              }
+            }
+            if (skill.bonusVsFrozen && (tgt.freezeTurns || 0) > 0) {
+              effMult *= skill.bonusVsFrozen;
+            }
+            if (skill.applyVuln && grade !== 'miss') {
+              tgt.vulnUntil = Math.max(tgt.vulnUntil || 0, Date.now() + 8000);
+            }
 
-          this.applyHitToEnemy(player, {
-            element: skill.element,
-            mult: effMult * hitScale * timingMult,
-            skillName: chainStep > 1 ? `Chain ×${chainStep}` : skill.name,
-            grade,
-            canInterrupt: (skill.type === 'interrupt' || skill.type === 'party_shield') && (!isDouble || isGood),
-            inflict: isFirstHit ? skill.inflict : null,
-            burnStacksAdd: isFirstHit ? (skill.burnStacks || 1) : 0,
-          });
+            this.applyHitToEnemy(player, {
+              targetEnemy: tgt,
+              element: skill.element,
+              mult: effMult * hitScale * timingMult,
+              skillName: chainStep > 1 ? `Chain ×${chainStep}` : skill.name,
+              grade,
+              canInterrupt: (skill.type === 'interrupt' || skill.type === 'party_shield') && (!isDouble || isGood),
+              inflict: isFirstHit ? skill.inflict : null,
+              burnStacksAdd: isFirstHit ? (skill.burnStacks || 1) : 0,
+            });
+            if (this.phase !== 'combat' || this.pendingTransition) break;
+          }
         }
       }
     }
 
     // Chain into another attack ONLY when the skill / weapon allows it!
-    const canChain = (isGood || isPerfect) && chainStep < (cmd.maxChains || 1) && this.enemy && this.enemy.hp > 0 && this.phase === 'combat';
+    const canChain = (isGood || isPerfect) && chainStep < (cmd.maxChains || 1) && this.enemy && this.enemy.hp > 0 && this.phase === 'combat' && !this.pendingTransition;
     if (canChain) {
       const nextStep = chainStep + 1;
       player.actionCmd = this.buildStopCommand({
@@ -2156,14 +2300,14 @@ class GameRoom {
       return;
     }
 
-    if (this.enemy && this.enemy.hp > 0 && this.phase === 'combat') {
+    if (this.enemy && this.enemy.hp > 0 && this.phase === 'combat' && !this.pendingTransition) {
       this.advanceTurn(false);
     }
     this.broadcast();
   }
 
-  applyHitToEnemy(player, { element, mult, skillName, grade, canInterrupt, inflict, burnStacksAdd = 1 }) {
-    const e = this.enemy;
+  applyHitToEnemy(player, { targetEnemy = null, element, mult, skillName, grade, canInterrupt, inflict, burnStacksAdd = 1 }) {
+    const e = targetEnemy || this.enemy;
     if (!e || e.hp <= 0) return;
 
     const now = Date.now();
@@ -2998,6 +3142,8 @@ class GameRoom {
         level: p.level || 1,
         xp: p.xp || 0,
         xpToNext: p.xpToNext || xpForNextLevel(p.level || 1),
+        skillPoints: p.skillPoints || 0,
+        unlockedNodes: p.unlockedNodes || [],
         traits: p.traits || [],
         skills: this.getPlayerSkills(p),
         atkBuffTurns: p.atkBuffTurns || 0,
@@ -3128,6 +3274,7 @@ module.exports = { GameRoom, makeRoomCode };
   global.EmberpathLocal = {
     meta: {
       classes: data.CLASSES,
+      skillTree: data.SKILL_TREE,
       elements: data.ELEMENTS,
       rarities: data.RARITIES,
       reactions: data.REACTIONS,
